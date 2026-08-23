@@ -302,6 +302,9 @@ export function Prompt(props: PromptProps) {
       () => props.sessionID,
       () => {
         setStore("placeholder", randomIndex(list().length))
+        // Reset interrupt counter when session changes so stale counts from
+        // a previous session never combine with a phantom ESC on the new one.
+        setStore("interrupt", 0)
       },
       { defer: true },
     ),
@@ -404,11 +407,14 @@ export function Prompt(props: PromptProps) {
           }
           if (!props.sessionID) return
 
+          // Guard: ignore phantom escape events sent by terminal emulator within 800ms of prompt submission
+          if (Date.now() - lastSubmitTimestamp < 800) return
+
           setStore("interrupt", store.interrupt + 1)
 
           setTimeout(() => {
             setStore("interrupt", 0)
-          }, 5000)
+          }, 1500)
 
           if (store.interrupt >= 2) {
             void sdk.client.session.abort({
@@ -927,6 +933,7 @@ export function Prompt(props: PromptProps) {
   })
 
   let submitting = false
+  let lastSubmitTimestamp = 0
   async function submit() {
     // Prevent overlapping invocations (e.g. a double-pressed Enter, or the
     // input's native onSubmit racing another dispatch). Without this guard,
@@ -936,6 +943,7 @@ export function Prompt(props: PromptProps) {
     // to a freshly created session.
     if (submitting) return false
     submitting = true
+    lastSubmitTimestamp = Date.now()
     try {
       return await submitInner()
     } finally {

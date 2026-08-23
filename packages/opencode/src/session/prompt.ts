@@ -149,9 +149,18 @@ const layer = Layer.effect(
       } satisfies TaskPromptOps
     })
 
+    // Track sessions that were explicitly cancelled by the user (ESC pressed).
+    // This lets finalizeInterruptedAssistant distinguish a real user abort from
+    // internal fiber interrupts caused by network drops, runner teardowns, etc.
+    const userCancelledSessions = new Set<SessionID>()
+
     const cancel = Effect.fn("SessionPrompt.cancel")(function* (sessionID: SessionID) {
       yield* Effect.logInfo("cancel", { "session.id": sessionID })
+      userCancelledSessions.add(sessionID)
       yield* state.cancel(sessionID)
+      // Clear the flag after the cancel propagates so a subsequent prompt
+      // on the same session is not treated as user-aborted.
+      setTimeout(() => userCancelledSessions.delete(sessionID), 2000)
     })
 
     const resolvePromptParts = Effect.fn("SessionPrompt.resolvePromptParts")(function* (template: string) {
@@ -1202,10 +1211,16 @@ const layer = Layer.effect(
 
           const finalizeInterruptedAssistant = Effect.gen(function* () {
             if (msg.time.completed) return
-            msg.error ??= MessageV2.fromError(new DOMException("Aborted", "AbortError"), {
-              providerID: msg.providerID,
-              aborted: true,
-            })
+            // Only stamp AbortError when the user explicitly pressed ESC/cancel.
+            // Internal fiber interrupts (network drops, runner teardowns, SSE
+            // reconnects) must NOT look like user aborts — they have their own
+            // error path via processor.halt() and show an actionable message.
+            if (userCancelledSessions.has(sessionID)) {
+              msg.error ??= MessageV2.fromError(new DOMException("Aborted", "AbortError"), {
+                providerID: msg.providerID,
+                aborted: true,
+              })
+            }
             msg.time.completed = Date.now()
             yield* sessions.updateMessage(msg)
           })
