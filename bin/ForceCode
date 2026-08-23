@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# ForceCode launcher — runs the TUI directly from source via bun.
+#
+# Why this exists: packages/opencode/bin/opencode is a *published-package* launcher — it looks
+# for a precompiled platform binary under node_modules/opencode-<platform>-<arch>/bin/opencode,
+# which only exists after `bun run script/build.ts` (a heavy multi-target cross-compile) or an
+# npm install of the published package. For local development straight from this repo, that
+# launcher will just fail with "package manager failed to install the right binary" — it's not
+# broken, it's answering a question you didn't ask. This script runs the TUI directly from
+# source with bun instead, which is what you want while actively developing ForceCode.
+set -euo pipefail
+
+# Resolve through symlinks: this script is meant to be symlinked onto PATH (e.g. by
+# install-forcecode-cli.sh), and BASH_SOURCE[0] is the *symlink's* path, not the real file's,
+# unless resolved explicitly. Without this, REPO_DIR ends up as the symlink's directory
+# (e.g. ~/.local/bin) instead of the actual project root.
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+REPO_DIR="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+OPENCODE_DIR="$REPO_DIR/packages/opencode"
+
+# Ensure bun and local bins are on PATH
+if [ -d "$HOME/.bun/bin" ] && [[ ":$PATH:" != *":$HOME/.bun/bin:"* ]]; then
+  export PATH="$HOME/.bun/bin:$PATH"
+fi
+if [ -d "$HOME/.local/bin" ] && [[ ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+
+if ! command -v bun >/dev/null 2>&1; then
+  if [ -x "$HOME/.bun/bin/bun" ]; then
+    export PATH="$HOME/.bun/bin:$PATH"
+  else
+    echo "Error: bun is not installed or not on PATH." >&2
+    echo "Install it with: curl -fsSL https://bun.sh/install | bash" >&2
+    exit 1
+  fi
+fi
+
+if [ ! -d "$REPO_DIR/node_modules" ]; then
+  echo "Dependencies not installed yet. Running 'bun install' in $REPO_DIR ..." >&2
+  (cd "$REPO_DIR" && bun install)
+fi
+
+exec bun run --cwd "$OPENCODE_DIR" --conditions=browser src/index.ts "$@"
