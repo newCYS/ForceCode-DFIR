@@ -1,29 +1,16 @@
 # ForceCode DFIR
 
 <p align="center">
-  <img src="logo.png" alt="ForceCode Logo" width="600">
+  <img src="logo.png" alt="ForceCode DFIR Logo" width="600">
 </p>
 
 <p align="center">
-  <b>Advanced Digital Forensics & Incident Response (DFIR) AI Platform</b>
+  <b>Advanced AI-Native Digital Forensics & Incident Response Platform</b>
 </p>
 
-## 🚀 Quick Install
-
-Install ForceCode with a single command (supports Linux, Kali WSL, macOS):
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/newCYS/ForceCode-DFIR/main/install.sh | bash
-```
-
-Once installed, run ForceCode anywhere in your terminal:
-
-```bash
-ForceCode
-# or
-forcecode
-```
-
+<p align="center">
+  Investigate evidence. Correlate artifacts. Reason with agents.
+</p>
 
 <p align="center">
   <a href="README.md">English</a> |
@@ -50,91 +37,445 @@ forcecode
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
-[![OpenCode Terminal UI](packages/web/src/assets/lander/screenshot.png)](https://opencode.ai)
+---
+
+## 🚀 Quick Install
+
+Install ForceCode DFIR with a single command on supported Linux environments, including Kali Linux and WSL:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/newCYS/ForceCode-DFIR/main/install.sh | bash
+```
+
+Then launch ForceCode:
+
+```bash
+forcecode
+```
 
 ---
 
-### Installation
+## 🧠 What is ForceCode DFIR?
 
-```bash
-# YOLO
-curl -fsSL https://opencode.ai/install | bash
+**ForceCode DFIR** is an AI-native Digital Forensics & Incident Response platform designed to help investigators analyze, correlate, and reason over digital evidence through an agentic investigation architecture.
 
-# Package managers
-npm i -g opencode-ai@latest        # or bun/pnpm/yarn
-scoop install opencode             # Windows
-choco install opencode             # Windows
-brew install anomalyco/tap/opencode # macOS and Linux (recommended, always up to date)
-brew install opencode              # macOS and Linux (official brew formula, updated less)
-sudo pacman -S opencode            # Arch Linux (Stable)
-paru -S opencode-bin               # Arch Linux (Latest from AUR)
-mise use -g opencode               # Any OS
-nix run nixpkgs#opencode           # or github:anomalyco/opencode for latest dev branch
+Instead of treating AI as a simple chatbot, ForceCode uses specialized agents and forensic tooling as components of a unified investigation workflow.
+
+The goal is to transform:
+
+```text
+Raw Evidence
+     │
+     ▼
+Collection
+     │
+     ▼
+Forensic Analysis
+     │
+     ▼
+Artifact Extraction
+     │
+     ▼
+IOC Detection
+     │
+     ▼
+Evidence Correlation
+     │
+     ▼
+AI-Assisted Reasoning
+     │
+     ▼
+Investigator Findings
+     │
+     ▼
+Forensic Report
 ```
 
-> [!TIP]
-> Remove versions older than 0.1.x before installing.
-
-### Desktop App (BETA)
-
-OpenCode is also available as a desktop application. Download directly from the [releases page](https://github.com/anomalyco/opencode/releases) or [opencode.ai/download](https://opencode.ai/download).
-
-| Platform              | Download                           |
-| --------------------- | ---------------------------------- |
-| macOS (Apple Silicon) | `opencode-desktop-mac-arm64.dmg`   |
-| macOS (Intel)         | `opencode-desktop-mac-x64.dmg`     |
-| Windows               | `opencode-desktop-windows-x64.exe` |
-| Linux                 | `.deb`, `.rpm`, or `.AppImage`     |
-
-```bash
-# macOS (Homebrew)
-brew install --cask opencode-desktop
-# Windows (Scoop)
-scoop bucket add extras; scoop install extras/opencode-desktop
-```
-
-#### Installation Directory
-
-The install script respects the following priority order for the installation path:
-
-1. `$OPENCODE_INSTALL_DIR` - Custom installation directory
-2. `$XDG_BIN_DIR` - XDG Base Directory Specification compliant path
-3. `$HOME/bin` - Standard user binary directory (if it exists or can be created)
-4. `$HOME/.opencode/bin` - Default fallback
-
-```bash
-# Examples
-OPENCODE_INSTALL_DIR=/usr/local/bin curl -fsSL https://opencode.ai/install | bash
-XDG_BIN_DIR=$HOME/.local/bin curl -fsSL https://opencode.ai/install | bash
-```
-
-### Agents
-
-OpenCode includes two built-in agents you can switch between with the `Tab` key.
-
-- **build** - Default, full-access agent for development work
-- **plan** - Read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
-
-Also included is a **general** subagent for complex searches and multistep tasks.
-This is used internally and can be invoked using `@general` in messages.
-
-Learn more about [agents](https://opencode.ai/docs/agents).
-
-### Documentation
-
-For more info on how to configure OpenCode, [**head over to our docs**](https://opencode.ai/docs).
-
-### Contributing
-
-If you're interested in contributing to OpenCode, please read our [contributing docs](./CONTRIBUTING.md) before submitting a pull request.
-
-### Building on OpenCode
-
-If you are working on a project that's related to OpenCode and is using "opencode" as part of its name, for example "opencode-dashboard" or "opencode-mobile", please add a note to your README to clarify that it is not built by the OpenCode team and is not affiliated with us in any way.
+into a single investigator-controlled workflow.
 
 ---
 
-**Join our community** [Discord](https://discord.gg/opencode) | [X.com](https://x.com/opencode)
+## ⚔️ Core Capabilities
+
+### 🔎 Digital Forensics
+
+Analyze and investigate:
+
+* Disk images
+* Filesystems
+* Windows artifacts
+* Registry hives
+* Event logs
+* Browser artifacts
+* Prefetch
+* Persistence mechanisms
+* Execution artifacts
+* User activity
+* File metadata
+* System configuration
+
+### 🧠 AI Investigation Agents
+
+ForceCode uses specialized agents designed for different investigative tasks.
+
+Examples include:
+
+* Investigation Agent
+* Artifact Analysis Agent
+* Memory Forensics Agent
+* Network Forensics Agent
+* IOC Hunter
+* Timeline Analysis Agent
+* Evidence Correlation Agent
+* Malware Analysis Agent
+* Reporting Agent
+
+Agents can work independently or cooperate as part of a larger investigation workflow.
+
+### 💾 Memory Forensics
+
+Investigate volatile evidence including:
+
+* Processes
+* Network connections
+* Loaded modules
+* DLLs
+* Handles
+* Command lines
+* Credentials and authentication artifacts
+* Suspicious processes
+* Injection indicators
+* Rootkit indicators
+
+### 🌐 Network Forensics
+
+Analyze network evidence such as:
+
+* PCAP files
+* DNS traffic
+* HTTP/HTTPS metadata
+* TCP/UDP connections
+* IP addresses
+* Domains
+* Network sessions
+* Suspicious communication patterns
+* Command-and-control indicators
+
+### 🧬 Evidence Correlation
+
+ForceCode connects evidence across multiple sources.
+
+For example:
+
+```text
+Process
+   │
+   ├── User
+   ├── File
+   ├── Registry Key
+   ├── Network Connection
+   ├── Domain
+   ├── IP Address
+   └── Timestamp
+```
+
+This allows investigators to move from isolated artifacts toward a broader understanding of an incident.
+
+### 🛡️ IOC Investigation
+
+Identify and investigate:
+
+* IP addresses
+* Domains
+* URLs
+* File hashes
+* Filenames
+* Registry keys
+* Processes
+* User accounts
+* Persistence indicators
+* Malware indicators
+
+External intelligence sources can be integrated where appropriate.
+
+### 📊 Timeline Analysis
+
+Build investigative timelines from multiple evidence sources and correlate events across:
+
+* Process execution
+* File creation/modification
+* Registry changes
+* User activity
+* Network connections
+* Authentication events
+* Persistence mechanisms
+
+### 🔐 Chain of Custody
+
+ForceCode is designed with forensic integrity in mind.
+
+Investigation workflows can track:
+
+* Evidence sources
+* Evidence hashes
+* Acquisition information
+* Analyst actions
+* Tool executions
+* Generated artifacts
+* Findings
+* Investigation events
+
+### 🧪 Sandboxed Analysis
+
+Potentially dangerous or untrusted artifacts can be analyzed within controlled environments where supported.
+
+The sandbox architecture is intended to isolate analysis workflows and reduce the risk of contaminating the investigator's environment.
+
+---
+
+# 🤖 Agentic DFIR Architecture
+
+ForceCode is built around an **agentic investigation architecture**.
+
+```text
+                         ┌──────────────────────┐
+                         │     Investigator     │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │     ForceCode TUI    │
+                         │ Investigation Layer  │
+                         └──────────┬───────────┘
+                                    │
+             ┌──────────────────────┼──────────────────────┐
+             │                      │                      │
+             ▼                      ▼                      ▼
+      ┌─────────────┐       ┌─────────────┐       ┌─────────────┐
+      │ Investigation│       │ Memory      │       │ Network     │
+      │ Agent        │       │ Agent       │       │ Agent       │
+      └──────┬──────┘       └──────┬──────┘       └──────┬──────┘
+             │                     │                     │
+             └─────────────────────┼─────────────────────┘
+                                   │
+                                   ▼
+                         ┌──────────────────────┐
+                         │ Evidence & Tooling   │
+                         ├──────────────────────┤
+                         │ Disk / Memory / PCAP │
+                         │ Registry / Logs      │
+                         │ Files / Artifacts    │
+                         │ DFIR Utilities       │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │ Evidence Correlation │
+                         │ Investigation Graph  │
+                         └──────────┬───────────┘
+                                    │
+                                    ▼
+                         ┌──────────────────────┐
+                         │ Findings / Timeline  │
+                         │ IOCs / Report / Case │
+                         └──────────────────────┘
+```
+
+---
+
+# 🖥️ Terminal-Native Investigation
+
+ForceCode is designed as a powerful terminal-native DFIR environment.
+
+Investigators can work directly with:
+
+```text
+Cases
+Evidence
+Artifacts
+Agents
+Tools
+Commands
+Findings
+Timelines
+Reports
+```
+
+without leaving the investigation environment.
+
+The interface is designed around keyboard-driven workflows and rapid forensic investigation.
+
+---
+
+# 🔬 Supported Evidence
+
+ForceCode is designed to work across multiple evidence classes.
+
+| Evidence  | Examples                              |
+| --------- | ------------------------------------- |
+| Disk      | Disk images, partitions, filesystems  |
+| Memory    | RAM dumps, processes, modules         |
+| Network   | PCAP, DNS, HTTP, connections          |
+| Windows   | Registry, Event Logs, Prefetch        |
+| Files     | Metadata, hashes, suspicious files    |
+| Browser   | History, cookies, downloads           |
+| Execution | Processes, command lines, persistence |
+| Identity  | Users, authentication, sessions       |
+| Timeline  | Cross-artifact event correlation      |
+
+---
+
+# 🧩 Extensible Architecture
+
+ForceCode is designed to be extended with:
+
+* Custom agents
+* DFIR tools
+* Artifact parsers
+* IOC providers
+* Intelligence APIs
+* LLM providers
+* Local models
+* Sandboxes
+* Evidence processors
+* Reporting engines
+* Custom investigation workflows
+
+The architecture is intended to allow new forensic capabilities to be added without redesigning the entire platform.
+
+---
+
+# 🔐 Security & Evidence Integrity
+
+ForceCode is designed for security-sensitive investigative environments.
+
+Key principles include:
+
+* Evidence-first analysis
+* Read-only evidence handling where possible
+* Cryptographic hashing
+* Auditability
+* Investigation state tracking
+* Controlled tool execution
+* Sandboxed analysis
+* Investigator-controlled AI actions
+* Reproducible investigation workflows
+
+AI-generated conclusions should always be treated as **investigative assistance**, not as an automatic replacement for forensic validation.
+
+---
+
+# 🧪 Development
+
+Clone the repository:
+
+```bash
+git clone https://github.com/newCYS/ForceCode-DFIR.git
+cd ForceCode-DFIR
+```
+
+Install dependencies:
+
+```bash
+pnpm install
+```
+
+Build the project:
+
+```bash
+pnpm build
+```
+
+Run ForceCode in development mode:
+
+```bash
+pnpm dev
+```
+
+---
+
+# 🧑‍💻 Contributing
+
+Contributions are welcome.
+
+You can contribute through:
+
+* New forensic artifact parsers
+* Investigation agents
+* DFIR integrations
+* Detection logic
+* IOC providers
+* Timeline processors
+* Evidence correlation
+* UI improvements
+* Documentation
+* Testing
+* Security research
+
+Before submitting a pull request, please review the project's contribution guidelines.
+
+---
+
+# 🗺️ Roadmap
+
+ForceCode is actively evolving toward a complete AI-native DFIR platform.
+
+Planned capabilities include:
+
+* [ ] Advanced Windows artifact analysis
+* [ ] Automated memory investigations
+* [ ] Advanced PCAP investigation
+* [ ] Cross-source evidence graph
+* [ ] AI-powered timeline reconstruction
+* [ ] Automated IOC discovery
+* [ ] Malware analysis workflows
+* [ ] Advanced sandbox orchestration
+* [ ] Case management
+* [ ] Collaborative investigations
+* [ ] Automated forensic reporting
+* [ ] Local LLM support
+* [ ] Multi-agent investigation workflows
+* [ ] Evidence provenance graph
+* [ ] Plugin ecosystem
+* [ ] SOC integration
+* [ ] Threat-intelligence integrations
+
+---
+
+# ⚠️ Disclaimer
+
+ForceCode DFIR is intended for:
+
+* Digital forensics
+* Incident response
+* Security research
+* Malware analysis
+* Education
+* Authorized investigations
+* Defensive security operations
+
+Only use ForceCode against systems, networks, accounts, and evidence that you are authorized to investigate.
+
+The developers are not responsible for misuse of the software.
+
+---
+
+# 📜 License
+
+ForceCode DFIR is distributed under the **ForceCode Community License**.
+
+The Community License permits personal, educational, academic, research, and other qualifying non-commercial use.
+
+**Commercial and enterprise deployments require a separate commercial license.**
+
+See [`LICENSE`](./LICENSE) for the complete terms.
+
+---
+
+# 🌐 ForceCode DFIR
+
+**ForceCode DFIR**
+
+> **Investigate with evidence. Reason with agents.**
+
+Built for investigators, researchers, defenders, and the next generation of digital forensics.
