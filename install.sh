@@ -2,11 +2,12 @@
 set -euo pipefail
 
 # ==============================================================================
-# ForceCode DFIR - Official Universal Installer
+# ForceCode DFIR - Official Universal Installer (Resilient Network Edition)
 # Usage: curl -fsSL https://raw.githubusercontent.com/newCYS/ForceCode-DFIR/main/install.sh | bash
 # ==============================================================================
 
 REPO_URL="https://github.com/newCYS/ForceCode-DFIR.git"
+TARBALL_URL="https://github.com/newCYS/ForceCode-DFIR/archive/refs/heads/main.tar.gz"
 INSTALL_DIR="${FORCECODE_INSTALL_DIR:-$HOME/.forcecode}"
 BIN_DIR="${FORCECODE_BIN_DIR:-$HOME/.local/bin}"
 
@@ -15,6 +16,7 @@ CYAN='\033[0;36m'
 BLUE='\033[0;34m'
 RED='\033[0;31m'
 GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
 BOLD='\033[1m'
 NC='\033[0m'
 
@@ -39,7 +41,7 @@ echo -e "${BLUE}[*]${NC} Target binary directory: ${BOLD}${BIN_DIR}${NC}"
 # 1. Check prerequisites
 echo -e "\n${BLUE}[*]${NC} Checking system requirements..."
 
-for cmd in git curl; do
+for cmd in curl tar; do
   if ! command -v "$cmd" &>/dev/null; then
     echo -e "${RED}[-] Error: Required command '$cmd' is not installed.${NC}"
     echo "Please install $cmd and re-run this script."
@@ -65,17 +67,43 @@ if [[ ! -x "$BUN_BIN" ]]; then
 fi
 echo -e "${GREEN}[+]${NC} Bun runtime detected: $("$BUN_BIN" --version)"
 
-# 3. Clone or update repository
-if [[ -d "$INSTALL_DIR/.git" ]]; then
-  echo -e "\n${BLUE}[*]${NC} Existing installation detected. Updating to latest version..."
-  cd "$INSTALL_DIR"
-  git fetch --all --prune
-  git reset --hard origin/main
-else
-  echo -e "\n${BLUE}[*]${NC} Cloning ForceCode repository into ${INSTALL_DIR}..."
-  mkdir -p "$(dirname "$INSTALL_DIR")"
+# 3. Clone or download repository (with HTTP/1.1, shallow clone & tarball fallback)
+mkdir -p "$(dirname "$INSTALL_DIR")"
+
+clone_repo() {
+  echo -e "\n${BLUE}[*]${NC} Downloading ForceCode repository into ${INSTALL_DIR}..."
   rm -rf "$INSTALL_DIR"
-  git clone "$REPO_URL" "$INSTALL_DIR"
+  mkdir -p "$INSTALL_DIR"
+
+  # Strategy A: Shallow clone with HTTP/1.1 and high buffer to avoid stream resets
+  if command -v git &>/dev/null; then
+    echo -e "${CYAN}[*]${NC} Attempting shallow git clone (HTTP/1.1)..."
+    if git -c http.version=HTTP/1.1 -c http.postBuffer=524288000 -c core.compression=0 \
+        clone --depth 1 --single-branch -b main "$REPO_URL" "$INSTALL_DIR" 2>/dev/null; then
+      echo -e "${GREEN}[+]${NC} Git shallow clone successful."
+      return 0
+    else
+      echo -e "${YELLOW}[!]${NC} Git clone encountered network/RPC stream reset. Switching to direct tarball stream..."
+      rm -rf "$INSTALL_DIR"
+      mkdir -p "$INSTALL_DIR"
+    fi
+  fi
+
+  # Strategy B: Resilient Direct Tarball Stream (bypasses git protocol issues entirely)
+  echo -e "${CYAN}[*]${NC} Downloading repository tarball directly from GitHub..."
+  curl -fsSL --retry 3 --retry-connrefused --retry-delay 2 "$TARBALL_URL" | tar -xz -C "$INSTALL_DIR" --strip-components=1
+  echo -e "${GREEN}[+]${NC} Tarball extraction successful."
+}
+
+if [[ -d "$INSTALL_DIR/.git" ]]; then
+  echo -e "\n${BLUE}[*]${NC} Existing installation detected. Updating..."
+  cd "$INSTALL_DIR"
+  if ! git -c http.version=HTTP/1.1 pull --rebase 2>/dev/null; then
+    echo -e "${YELLOW}[!]${NC} Update failed, re-fetching clean copy..."
+    clone_repo
+  fi
+else
+  clone_repo
 fi
 
 # 4. Install dependencies
