@@ -617,6 +617,30 @@ const layer = Layer.effect(
           return
         }
         ctx.assistantMessage.error = error
+        ctx.assistantMessage.finish = "error"
+
+        if (!ctx.currentText) {
+          const rawMsg = errorMessage(e)
+          let userNotice = `⚠️ **[${input.model.providerID.toUpperCase()} API Error]**\n\n${rawMsg}`
+          if (rawMsg.includes("rate-limited") || rawMsg.includes("rate_limit") || rawMsg.includes("429")) {
+            userNotice = `⚠️ **[Rate Limit Exceeded: ${input.model.id}]**\n\nUpstream provider (${input.model.providerID}) is temporarily rate-limited.\n\n**Resolution:**\n- Set a custom direct API key to bypass proxy limits: \`forcecode config set ${input.model.providerID}_key <key>\` (or \`forcecode auth set ${input.model.providerID} <key>\`)\n- Or switch model: \`/models\`.`
+          } else if (rawMsg.includes("credits") || rawMsg.includes("payment") || rawMsg.includes("402")) {
+            userNotice = `⚠️ **[Insufficient Credits / Quota: ${input.model.id}]**\n\n${rawMsg}\n\n**Resolution:**\n- Check your provider credits at your provider console\n- Or switch model via \`/models\` or set custom API key via \`forcecode auth set <provider> <key>\`.`
+          } else if (rawMsg.includes("API key") || rawMsg.includes("401") || rawMsg.includes("Unauthorized")) {
+            userNotice = `⚠️ **[Authentication Failed: ${input.model.providerID}]**\n\nInvalid or missing API key for ${input.model.providerID}.\n\n**Resolution:**\n- Run: \`forcecode auth set ${input.model.providerID} <your-api-key>\` or \`/connect\` in chat.`
+          }
+
+          const errorPart: SessionV1.Part = {
+            id: PartID.ascending(),
+            messageID: input.assistantMessage.id,
+            sessionID: input.sessionID,
+            type: "text",
+            text: userNotice,
+            time: { start: Date.now(), end: Date.now() },
+          }
+          yield* session.updatePart(errorPart)
+        }
+
         yield* events.publish(Session.Event.Error, {
           sessionID: ctx.assistantMessage.sessionID,
           error: ctx.assistantMessage.error,

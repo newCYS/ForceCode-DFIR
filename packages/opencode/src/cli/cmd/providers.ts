@@ -241,8 +241,57 @@ export const ProvidersCommand = cmd({
   aliases: ["auth"],
   describe: "manage AI providers and credentials",
   builder: (yargs) =>
-    yargs.command(ProvidersListCommand).command(ProvidersLoginCommand).command(ProvidersLogoutCommand).demandCommand(),
+    yargs
+      .command(ProvidersListCommand)
+      .command(ProvidersSetCommand)
+      .command(ProvidersLoginCommand)
+      .command(ProvidersLogoutCommand)
+      .demandCommand(),
   async handler() {},
+})
+
+export const ProvidersSetCommand = effectCmd({
+  command: "set <provider> [key]",
+  aliases: ["set-key", "add"],
+  describe: "set custom direct API key for a provider (BYOK)",
+  instance: false,
+  builder: (yargs) =>
+    yargs
+      .positional("provider", {
+        describe: "provider name (e.g. openrouter, openai, anthropic, google, groq, deepseek)",
+        type: "string",
+        demandOption: true,
+      })
+      .positional("key", {
+        describe: "API key string (if omitted, you will be prompted securely)",
+        type: "string",
+      }),
+  handler: Effect.fn("Cli.providers.set")(function* (args) {
+    const authSvc = yield* Auth.Service
+    const modelsDev = yield* ModelsDev.Service
+    const database = yield* modelsDev.get()
+
+    UI.empty()
+    yield* Prompt.intro("Set Direct Provider API Key (BYOK)")
+
+    let provider = args.provider.toLowerCase().replace(/_(api_)?key$/, "").trim()
+    if (provider === "gemini") provider = "google"
+    if (provider === "claude") provider = "anthropic"
+
+    let apiKey = args.key?.trim()
+    if (!apiKey) {
+      const keyPrompt = yield* Prompt.password({
+        message: `Enter API key for ${provider}`,
+        validate: (x) => (x && x.length > 0 ? undefined : "API key is required"),
+      })
+      apiKey = yield* promptValue(keyPrompt)
+    }
+
+    yield* Effect.orDie(authSvc.set(provider, { type: "api", key: apiKey }))
+    const displayName = database[provider]?.name || provider
+    yield* Prompt.log.success(`Successfully saved direct API key for ${displayName} (${provider})`)
+    yield* Prompt.outro("Bypassing default proxy limits - Direct BYOK active")
+  }),
 })
 
 export const ProvidersListCommand = effectCmd({

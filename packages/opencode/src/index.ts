@@ -4,6 +4,7 @@ import { RunCommand } from "./cli/cmd/run"
 import { GenerateCommand } from "./cli/cmd/generate"
 import { ConsoleCommand } from "./cli/cmd/account"
 import { ProvidersCommand } from "./cli/cmd/providers"
+import { ConfigCommand } from "./cli/cmd/config"
 import { AgentCommand } from "./cli/cmd/agent"
 import { UpgradeCommand } from "./cli/cmd/upgrade"
 import { UninstallCommand } from "./cli/cmd/uninstall"
@@ -87,6 +88,7 @@ const cli = yargs(args)
   .command(DebugCommand)
   .command(ConsoleCommand)
   .command(ProvidersCommand)
+  .command(ConfigCommand)
   .command(AgentCommand)
   .command(UpgradeCommand)
   .command(UninstallCommand)
@@ -123,7 +125,7 @@ try {
       show(out)
     })
   } else {
-    await cli.parse()
+    await cli.parse(args)
   }
 } catch (e) {
   const formatted = FormatError(e)
