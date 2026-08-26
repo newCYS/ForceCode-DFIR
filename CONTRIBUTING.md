@@ -1,299 +1,629 @@
-# Contributing to OpenCode
+# Contributing to ForceCode DFIR
 
-We want to make it easy for you to contribute to OpenCode. Here are the most common type of changes that get merged:
+Thank you for your interest in contributing to **ForceCode DFIR**.
 
-- Bug fixes
-- Additional LSPs / Formatters
-- Improvements to LLM performance
-- Support for new providers
-- Fixes for environment-specific quirks
-- Missing standard behavior
-- Documentation improvements
+ForceCode DFIR is an AI-native Digital Forensics and Incident Response platform designed for security researchers, DFIR professionals, SOC teams, and security engineers. We welcome contributions that improve reliability, forensic capabilities, investigation workflows, performance, security, and documentation.
 
-However, any UI or core product feature must go through a design review with the core team before implementation.
+## What We Welcome
 
-If you are unsure if a PR would be accepted, feel free to ask a maintainer or look for issues with any of the following labels:
+The following contributions are especially valuable:
 
-- [`help wanted`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Ahelp-wanted)
-- [`good first issue`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3A%22good%20first%20issue%22)
-- [`bug`](https://github.com/anomalyco/opencode/issues?q=is%3Aissue%20state%3Aopen%20label%3Abug)
-- [`perf`](https://github.com/anomalyco/opencode/issues?q=is%3Aopen%20is%3Aissue%20label%3A%22perf%22)
+* Bug fixes
+* Digital forensics and incident response capabilities
+* New artifact parsers and forensic modules
+* Support for additional evidence formats
+* Memory and disk forensic improvements
+* PCAP and network-analysis capabilities
+* IOC detection and enrichment
+* Threat intelligence integrations
+* AI/LLM investigation improvements
+* AI agent and tool improvements
+* Sandbox and evidence-processing improvements
+* Performance and reliability improvements
+* Security hardening
+* Cross-platform compatibility fixes
+* CLI/TUI improvements
+* Documentation improvements
+* Tests and test infrastructure
+* Improvements to offline and local-LLM functionality
 
-> [!NOTE]
-> PRs that ignore these guardrails will likely be closed.
-
-Want to take on an issue? Leave a comment and a maintainer may assign it to you unless it is something we are already working on.
-
-## Adding New Providers
-
-New providers shouldn't require many if ANY code changes, but if you want to add support for a new provider first make a PR to:
-https://github.com/anomalyco/models.dev
-
-## Developing OpenCode
-
-- Requirements: Bun 1.3+
-- Install dependencies and start the dev server from the repo root:
-
-  ```bash
-  bun install
-  bun dev
-  ```
-
-### Running against a different directory
-
-By default, `bun dev` runs OpenCode in the `packages/opencode` directory. To run it against a different directory or repository:
-
-```bash
-bun dev <directory>
-```
-
-To run OpenCode in the root of the opencode repo itself:
-
-```bash
-bun dev .
-```
-
-### Building a "localcode"
-
-To compile a standalone executable:
-
-```bash
-./packages/opencode/script/build.ts --single
-```
-
-Then run it with:
-
-```bash
-./packages/opencode/dist/opencode-<platform>/bin/opencode
-```
-
-Replace `<platform>` with your platform (e.g., `darwin-arm64`, `linux-x64`).
-
-- Core pieces:
-  - `packages/opencode`: OpenCode core business logic & server.
-  - `packages/opencode/src/cli/cmd/tui/`: The TUI code, written in SolidJS with [opentui](https://github.com/sst/opentui)
-  - `packages/app`: The shared web UI components, written in SolidJS
-  - `packages/desktop`: The native desktop app, built with Electron (wraps `packages/app`)
-  - `packages/plugin`: Source for `@opencode-ai/plugin`
-
-### Understanding bun dev vs opencode
-
-During development, `bun dev` is the local equivalent of the built `opencode` command. Both run the same CLI interface:
-
-```bash
-# Development (from project root)
-bun dev --help           # Show all available commands
-bun dev serve            # Start headless API server
-bun dev web              # Start server + open web interface
-bun dev <directory>      # Start TUI in specific directory
-
-# Production
-opencode --help          # Show all available commands
-opencode serve           # Start headless API server
-opencode web             # Start server + open web interface
-opencode <directory>     # Start TUI in specific directory
-```
-
-### Running the API Server
-
-To start the OpenCode headless API server:
-
-```bash
-bun dev serve
-```
-
-This starts the headless server on port 4096 by default. You can specify a different port:
-
-```bash
-bun dev serve --port 8080
-```
-
-### Running the Web App
-
-To test UI changes during development:
-
-1. **First, start the OpenCode server** (see [Running the API Server](#running-the-api-server) section above)
-2. **Then run the web app:**
-
-```bash
-bun run --cwd packages/app dev
-```
-
-This starts a local dev server at http://localhost:5173 (or similar port shown in output). Most UI changes can be tested here, but the server must be running for full functionality.
-
-### Running the Desktop App
-
-The desktop app is an Electron application that wraps the web UI.
-
-To run the desktop app in development:
-
-```bash
-bun run --cwd packages/desktop dev
-```
-
-To create a production build and package the app:
-
-```bash
-bun run --cwd packages/desktop build
-bun run --cwd packages/desktop package
-```
+For security-sensitive functionality, contributors should prioritize safe defaults, evidence integrity, reproducibility, and clear auditability.
 
 > [!NOTE]
-> If you make changes to the API or SDK (e.g. `packages/opencode/src/server/server.ts`), run `./script/generate.ts` to regenerate the SDK and related files.
+> Contributions that introduce major architectural changes, significant UI changes, new external services, or substantial changes to the investigation workflow should be discussed with maintainers before implementation.
 
-Please try to follow the [style guide](./AGENTS.md)
+If you are unsure whether a contribution fits the project, open an issue or discuss it with a maintainer before investing significant development effort.
 
-### Setting up a Debugger
+---
 
-Bun debugging is currently rough around the edges. We hope this guide helps you get set up and avoid some pain points.
+## Getting Started
 
-The most reliable way to debug OpenCode is to run it manually in a terminal via `bun run --inspect=<url> dev ...` and attach
-your debugger via that URL. Other methods can result in breakpoints being mapped incorrectly, at least in VSCode (YMMV).
+Before contributing:
 
-Caveats:
+1. Fork the repository.
+2. Clone your fork.
+3. Create a dedicated branch.
+4. Install the development dependencies.
+5. Run the existing tests and checks.
+6. Make your changes.
+7. Add or update tests where appropriate.
+8. Verify that your changes do not compromise evidence integrity or existing investigation workflows.
+9. Submit a pull request referencing the relevant issue.
 
-- If you want to run the OpenCode TUI and have breakpoints triggered in the server code, you might need to run `bun dev spawn` instead of
-  the usual `bun dev`. This is because `bun dev` runs the server in a worker thread and breakpoints might not work there.
-- If `spawn` does not work for you, you can debug the server separately:
-  - Debug server: `bun run --inspect=ws://localhost:6499/ --cwd packages/opencode ./src/index.ts serve --port 4096`,
-    then attach TUI with `opencode attach http://localhost:4096`
-  - Debug TUI: `bun run --inspect=ws://localhost:6499/ --cwd packages/opencode --conditions=browser ./src/index.ts`
+Example:
 
-Other tips and tricks:
+```bash
+git clone https://github.com/newCYS/ForceCode-DFIR.git
+cd ForceCode-DFIR
 
-- You might want to use `--inspect-wait` or `--inspect-brk` instead of `--inspect`, depending on your workflow
-- Specifying `--inspect=ws://localhost:6499/` on every invocation can be tiresome, you may want to `export BUN_OPTIONS=--inspect=ws://localhost:6499/` instead
+git checkout -b fix/example-issue
+```
 
-#### VSCode Setup
+Keep commits focused and avoid mixing unrelated changes.
 
-If you use VSCode, you can use our example configurations [.vscode/settings.example.json](.vscode/settings.example.json) and [.vscode/launch.example.json](.vscode/launch.example.json).
+---
 
-Some debug methods that can be problematic:
+# Development Environment
 
-- Debug configurations with `"request": "launch"` can have breakpoints incorrectly mapped and thus unusable
-- The same problem arises when running OpenCode in the VSCode `JavaScript Debug Terminal`
+ForceCode DFIR is primarily developed in **Go**.
 
-With that said, you may want to try these methods, as they might work for you.
+The exact requirements may change as the project evolves. Check the repository's `go.mod`, documentation, and development configuration for the currently supported Go version.
 
-## Pull Request Expectations
+Typical development workflow:
 
-### Issue First Policy
+```bash
+go mod download
+go test ./...
+go build ./...
+```
 
-**All PRs must reference an existing issue.** Before opening a PR, open an issue describing the bug or feature. This helps maintainers triage and prevents duplicate work. PRs without a linked issue may be closed without review.
+If the repository provides project-specific scripts or Make targets, prefer those commands where applicable.
 
-- Use `Fixes #123` or `Closes #123` in your PR description to link the issue
-- For small fixes, a brief issue is fine - just enough context for maintainers to understand the problem
+---
 
-### General Requirements
+# Project Structure
 
-- Keep pull requests small and focused
-- Explain the issue and why your change fixes it
-- Before adding new functionality, ensure it doesn't already exist elsewhere in the codebase
+The repository is organized around several major components.
 
-### UI Changes
+The exact structure may evolve, but contributors should generally expect to find:
 
-If your PR includes UI changes, please include screenshots or videos showing the before and after. This helps maintainers review faster and gives you quicker feedback.
+```text
+ForceCode-DFIR/
+├── cmd/                 # Application entry points
+├── internal/            # Internal application logic
+├── pkg/                 # Reusable packages
+├── agents/              # AI/agent-related functionality
+├── forensic/            # Forensic analysis functionality
+├── artifacts/           # Artifact processing
+├── sandbox/             # Sandboxing and controlled execution
+├── tui/                 # Terminal user interface
+├── docs/                # Documentation
+├── tests/               # Test infrastructure
+├── scripts/             # Development and build scripts
+├── go.mod
+├── go.sum
+├── README.md
+└── LICENSE
+```
 
-### Logic Changes
+Not every directory may exist in every version of the project. Follow the current repository structure rather than creating duplicate abstractions.
 
-For non-UI changes (bug fixes, new features, refactors), explain **how you verified it works**:
+---
 
-- What did you test?
-- How can a reviewer reproduce/confirm the fix?
+# Evidence Integrity
 
-### No AI-Generated Walls of Text
+Because ForceCode DFIR is a forensic platform, evidence integrity is a core project principle.
 
-Long, AI-generated PR descriptions and issues are not acceptable and may be ignored. Respect the maintainers' time:
+Contributions that process forensic evidence should follow these principles:
 
-- Write short, focused descriptions
-- Explain what changed and why in your own words
-- If you can't explain it briefly, your PR might be too large
+* Never modify original evidence by default.
+* Prefer read-only access to evidence.
+* Preserve original timestamps and metadata where possible.
+* Record transformations applied to evidence.
+* Make analysis reproducible whenever practical.
+* Avoid silently modifying forensic artifacts.
+* Clearly distinguish original evidence from derived data.
+* Preserve hashes and integrity information where applicable.
+* Make destructive operations explicit and difficult to trigger accidentally.
+* Maintain an auditable trail for important investigative operations.
 
-### PR Titles
+When introducing a feature that modifies, extracts, transforms, or exports evidence, document exactly what happens to the source data.
 
-PR titles should follow conventional commit standards:
+---
 
-- `feat:` new feature or functionality
-- `fix:` bug fix
-- `docs:` documentation or README changes
-- `chore:` maintenance tasks, dependency updates, etc.
-- `refactor:` code refactoring without changing behavior
-- `test:` adding or updating tests
+# AI and LLM Contributions
 
-You can optionally include a scope to indicate which package is affected:
+ForceCode DFIR uses AI to assist investigators with forensic analysis and investigation workflows.
 
-- `feat(app):` feature in the app package
-- `fix(desktop):` bug fix in the desktop package
-- `chore(opencode):` maintenance in the opencode package
+AI functionality must not be treated as an unquestionable source of truth.
+
+Contributions involving AI should:
+
+* Clearly distinguish AI-generated conclusions from deterministic evidence.
+* Provide investigators with access to the underlying evidence.
+* Avoid fabricating forensic findings.
+* Preserve relevant artifact references.
+* Make tool execution auditable.
+* Handle model failures gracefully.
+* Avoid exposing sensitive evidence unnecessarily.
+* Support local/offline execution where practical.
+* Avoid sending forensic evidence to external providers without explicit configuration or consent.
+* Clearly document external API or model dependencies.
+
+AI-generated analysis should assist investigators rather than silently replace forensic verification.
+
+---
+
+# Security Contributions
+
+Security issues should **not** be disclosed publicly before maintainers have had an opportunity to assess them.
+
+If you discover a vulnerability affecting ForceCode DFIR, follow the repository's security disclosure process where available.
+
+Do not include:
+
+* Real victim data
+* Confidential evidence
+* Credentials
+* API keys
+* Private forensic images
+* Personally identifiable information
+* Sensitive incident-response data
+
+in public issues or pull requests.
+
+Use sanitized reproduction cases whenever possible.
+
+---
+
+# Pull Request Expectations
+
+## Issue First Policy
+
+For substantial changes, open or reference an existing issue before submitting a pull request.
+
+The issue should explain:
+
+* The problem
+* Why it matters
+* The expected behavior
+* Relevant technical context
+* Proposed approach, if applicable
+
+Your pull request should reference the issue:
+
+```text
+Fixes #123
+```
+
+For small, obvious fixes such as documentation corrections or trivial bugs, maintainers may accept a PR without a separate issue.
+
+---
+
+## General Requirements
+
+Pull requests should:
+
+* Solve one problem at a time.
+* Be reasonably small and reviewable.
+* Include relevant tests.
+* Avoid unnecessary dependencies.
+* Avoid unrelated refactoring.
+* Include documentation when behavior changes.
+* Explain how the change was tested.
+* Preserve backward compatibility where practical.
+* Follow the existing architecture and coding conventions.
+
+Before introducing a new component, search the codebase to determine whether equivalent functionality already exists.
+
+---
+
+# UI and TUI Changes
+
+ForceCode DFIR includes an interactive terminal interface.
+
+For changes to the TUI:
+
+* Keep the interface consistent with existing workflows.
+* Avoid unnecessary complexity.
+* Consider keyboard accessibility.
+* Preserve existing shortcuts where possible.
+* Provide screenshots or recordings for substantial visual changes.
+* Explain the investigation workflow affected by the change.
+
+Major UI or workflow changes should be discussed with maintainers before implementation.
+
+---
+
+# Forensic Modules and Artifact Parsers
+
+When adding support for a new forensic artifact, document:
+
+* Artifact name
+* Operating system
+* Artifact location
+* Acquisition method
+* Relevant file formats
+* Parsing logic
+* Extracted fields
+* Timestamp handling
+* Hashing requirements
+* Known limitations
+* Test evidence
+* Expected output
+
+Whenever possible, include sanitized or synthetic test fixtures.
+
+Example:
+
+```text
+Artifact
+  ├── Acquisition
+  ├── Parsing
+  ├── Normalization
+  ├── Validation
+  ├── Correlation
+  └── Reporting
+```
+
+A parser should fail safely when an artifact is malformed or incomplete.
+
+---
+
+# Testing
+
+Before submitting a pull request, run the relevant test suite.
+
+At minimum:
+
+```bash
+go test ./...
+```
+
+For changes that affect compilation:
+
+```bash
+go build ./...
+```
+
+For changes involving forensic processing, test against representative evidence or sanitized fixtures.
+
+For security-sensitive functionality, include negative tests where appropriate.
 
 Examples:
 
-- `docs: update contributing guidelines`
-- `fix: resolve crash on startup`
-- `feat: add dark mode support`
-- `feat(app): add dark mode support`
-- `fix(desktop): resolve crash on startup`
-- `chore: bump dependency versions`
+* Malformed artifacts
+* Missing files
+* Corrupted evidence
+* Unexpected timestamps
+* Invalid input
+* Large files
+* Permission errors
+* Network failures
+* Missing API credentials
+* LLM/API failures
 
-### Style Preferences
+A contribution should not require a live external service to run the basic test suite unless explicitly documented.
 
-These are not strictly enforced, they are just general guidelines:
+---
 
-- **Functions:** Keep logic within a single function unless breaking it out adds clear reuse or composition benefits.
-- **Destructuring:** Do not do unnecessary destructuring of variables.
-- **Control flow:** Avoid `else` statements.
-- **Error handling:** Prefer `.catch(...)` instead of `try`/`catch` when possible.
-- **Types:** Reach for precise types and avoid `any`.
-- **Variables:** Stick to immutable patterns and avoid `let`.
-- **Naming:** Choose concise single-word identifiers when they remain descriptive.
-- **Runtime APIs:** Use Bun helpers such as `Bun.file()` when they fit the use case.
+# Offline and Local Operation
+
+ForceCode DFIR is intended to support environments where investigators may need to operate without unrestricted Internet access.
+
+Contributors should avoid making external network connectivity a mandatory dependency unless the feature explicitly requires it.
+
+Where practical:
+
+* Support offline operation.
+* Provide local alternatives.
+* Fail gracefully when external services are unavailable.
+* Clearly identify network-dependent functionality.
+* Never silently upload evidence.
+
+---
+
+# Dependencies
+
+New dependencies should have a clear justification.
+
+Before adding a dependency:
+
+* Check whether existing project dependencies already provide the required functionality.
+* Consider project size and maintenance burden.
+* Review the dependency's license.
+* Consider security history and maintenance status.
+* Avoid unnecessary runtime dependencies.
+* Document externally hosted services where applicable.
+
+Do not introduce dependencies with licenses incompatible with the ForceCode DFIR licensing requirements.
+
+---
+
+# Licensing
+
+ForceCode DFIR is distributed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**.
+
+By submitting a contribution, you agree that your contribution may be distributed under the project's applicable license.
+
+All contributors are responsible for ensuring that they have the necessary rights to submit their contributions.
+
+Do not submit code copied from another project unless its license permits inclusion under the project's licensing terms.
+
+Third-party code must retain its applicable copyright and license notices.
+
+See:
+
+```text
+LICENSE
+```
+
+for the complete license.
+
+---
+
+# Copyright Headers
+
+Where source-file copyright headers are used, follow the project's established format.
+
+A typical header is:
+
+```text
+Copyright (C) 2026 ForceCode DFIR contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+```
+
+Do not modify the official AGPLv3 license text itself.
+
+---
+
+# Commit Messages
+
+Use clear and concise commit messages.
+
+Recommended prefixes:
+
+```text
+feat:     new functionality
+fix:      bug fix
+docs:     documentation
+test:     tests
+refactor: refactoring
+perf:     performance improvement
+security: security-related improvement
+chore:    maintenance
+build:    build/tooling changes
+```
+
+Examples:
+
+```text
+feat: add Windows Prefetch parser
+fix: handle corrupted registry hive
+docs: update forensic artifact guide
+test: add PCAP parser fixtures
+security: harden sandbox execution
+```
+
+---
+
+# Pull Request Titles
+
+Pull request titles should follow conventional commit style.
+
+Examples:
+
+```text
+feat: add Windows event log correlation
+fix: prevent crash when evidence file is missing
+docs: improve installation documentation
+test: add registry parser coverage
+perf: optimize artifact indexing
+security: restrict sandbox execution
+```
+
+A scope can be used when useful:
+
+```text
+feat(tui): add investigation timeline
+fix(artifact): handle malformed prefetch files
+feat(agent): improve IOC correlation
+fix(sandbox): prevent unsafe command execution
+```
+
+---
+
+# Pull Request Description
+
+Keep pull requests concise and focused.
+
+A good PR description should answer:
+
+### What changed?
+
+Briefly describe the implementation.
+
+### Why?
+
+Explain the problem being solved.
+
+### How was it tested?
+
+List the commands, fixtures, or scenarios used.
+
+Example:
+
+```markdown
+## Summary
+
+Adds Windows Prefetch artifact parsing.
+
+## Testing
+
+- go test ./...
+- Tested against synthetic Prefetch fixtures
+- Tested malformed input handling
+- Verified timestamps are normalized correctly
+```
+
+Avoid unnecessary walls of text.
+
+AI tools may be used during development, but contributors are responsible for understanding, testing, and reviewing everything they submit.
+
+Do not submit large blocks of unreviewed AI-generated code or documentation.
+
+---
+
+# Issue Requirements
+
+Issues should provide enough information for maintainers to reproduce and understand the problem.
+
+## Bug Reports
+
+Include:
+
+* ForceCode version/commit
+* Operating system
+* Installation method
+* Relevant configuration
+* Steps to reproduce
+* Expected behavior
+* Actual behavior
+* Relevant logs
+* Minimal reproduction case
+
+Never include secrets or real sensitive evidence.
 
 ## Feature Requests
 
-For net-new functionality, start with a design conversation. Open an issue describing the problem, your proposed approach (optional), and why it belongs in OpenCode. The core team will help decide whether it should move forward; please wait for that approval instead of opening a feature PR directly.
+Include:
 
-## Trust & Vouch System
+* The problem
+* Why the feature is useful
+* Proposed behavior
+* Example workflow
+* Relevant forensic or security context
 
-This project uses [vouch](https://github.com/mitchellh/vouch) to manage contributor trust. The vouch list is maintained in [`.github/VOUCHED.td`](.github/VOUCHED.td).
+For large features, discuss the design with maintainers before implementation.
 
-### How it works
+## Security Issues
 
-- **Vouched users** are explicitly trusted contributors.
-- **Denounced users** are explicitly blocked. Issues and pull requests from denounced users are automatically closed. If you have been denounced, you can request to be unvouched by reaching out to a maintainer on [Discord](https://opencode.ai/discord)
-- **Everyone else** can participate normally — you don't need to be vouched to open issues or PRs.
+Follow the project's security disclosure process rather than publicly exposing exploitable vulnerabilities.
 
-### For maintainers
+---
 
-Collaborators with write access can manage the vouch list by commenting on any issue:
+# Feature Requests
 
-- `vouch` — vouch for the issue author
-- `vouch @username` — vouch for a specific user
-- `denounce` — denounce the issue author
-- `denounce @username` — denounce a specific user
-- `denounce @username <reason>` — denounce with a reason
-- `unvouch` / `unvouch @username` — remove someone from the list
+New functionality should generally begin with a design discussion.
 
-Changes are committed automatically to `.github/VOUCHED.td`.
+Open an issue describing:
 
-### Denouncement policy
+1. The problem.
+2. The users affected.
+3. Why the functionality belongs in ForceCode DFIR.
+4. The proposed behavior.
+5. Relevant technical considerations.
 
-Denouncement is reserved for users who repeatedly submit low-quality AI-generated contributions, spam, or otherwise act in bad faith. It is not used for disagreements or honest mistakes.
+Large features may require maintainer approval before implementation.
 
-## Issue Requirements
+This is particularly important for:
 
-All issues **must** use one of our issue templates:
+* New AI agents
+* Major TUI workflows
+* Evidence-management changes
+* New execution engines
+* Sandbox functionality
+* Authentication and authorization
+* External service integrations
+* Changes affecting forensic integrity
+* Major architectural changes
 
-- **Bug report** — for reporting bugs (requires a description)
-- **Feature request** — for suggesting enhancements (requires verification checkbox and description)
-- **Question** — for asking questions (requires the question)
+---
 
-Blank issues are not allowed. When a new issue is opened, an automated check verifies that it follows a template and meets our contributing guidelines. If an issue doesn't meet the requirements, you'll receive a comment explaining what needs to be fixed and have **2 hours** to edit the issue. After that, it will be automatically closed.
+# Contributor Conduct
 
-Issues may be flagged for:
+Contributors are expected to participate professionally and in good faith.
 
-- Not using a template
-- Required fields left empty or filled with placeholder text
-- AI-generated walls of text
-- Missing meaningful content
+We value:
 
-If you believe your issue was incorrectly flagged, let a maintainer know.
+* Technical discussion
+* Respectful disagreement
+* Reproducible evidence
+* Security-conscious development
+* Constructive reviews
+* Clear communication
+* Respect for maintainers and contributors
+
+Disagreements about implementation are normal. Personal attacks, harassment, spam, malicious contributions, and intentional disruption are not acceptable.
+
+---
+
+# Maintainer Review
+
+Maintainers may request:
+
+* Additional tests
+* Documentation
+* Smaller commits
+* Architectural changes
+* Security review
+* Performance measurements
+* Reproduction steps
+* Changes to the implementation
+
+Maintainers may close contributions that:
+
+* Introduce unacceptable security risks
+* Break forensic integrity
+* Violate project licensing requirements
+* Lack sufficient testing
+* Duplicate existing functionality
+* Introduce unnecessary complexity
+* Are unrelated to the stated issue
+* Contain malicious or intentionally unsafe behavior
+
+---
+
+# Before Opening a Pull Request
+
+Please verify:
+
+```bash
+go test ./...
+go build ./...
+```
+
+Then check:
+
+* [ ] The change solves the intended problem.
+* [ ] Relevant tests were added or updated.
+* [ ] Documentation was updated when necessary.
+* [ ] No secrets or sensitive evidence are included.
+* [ ] No unnecessary dependencies were introduced.
+* [ ] Original forensic evidence is not modified unexpectedly.
+* [ ] AI-generated code has been reviewed and tested.
+* [ ] The PR references the relevant issue when applicable.
+* [ ] The PR description explains what changed and how it was tested.
+* [ ] The code follows the project's existing conventions.
+
+---
+
+# Thank You
+
+Every contribution helps make ForceCode DFIR more capable, reliable, secure, and useful to the DFIR community.
+
+Whether you are fixing a typo, improving a forensic parser, adding a new investigation capability, improving an AI agent, reporting a vulnerability, or contributing a major feature, thank you for helping build ForceCode DFIR.
+
+**ForceCode DFIR — AI-native Digital Forensics & Incident Response.**
