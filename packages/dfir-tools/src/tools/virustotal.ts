@@ -3,6 +3,7 @@ import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs"
 import { join } from "path"
 import { createHash } from "crypto"
 import { logCustodyEntry } from "../lib/exec"
+import { ResilientHttpClient } from "@forcecode/security"
 
 const VT_API_BASE = "https://www.virustotal.com/api/v3"
 const CACHE_FILE = "vt-cache.json"
@@ -100,12 +101,15 @@ export const VtHashLookup = tool({
     }
 
     try {
-      const response = await fetch(`${VT_API_BASE}/files/${normalizedHash}`, {
-        headers: {
-          "x-apikey": apiKey,
-          "Accept": "application/json",
-        },
+      // All external HTTP flows through ResilientHttpClient: finite timeout,
+      // bounded exponential backoff, Retry-After respected on 429/5xx.
+      const client = new ResilientHttpClient({
+        provider: "virustotal",
+        headers: { "x-apikey": apiKey, Accept: "application/json" },
+        timeoutMs: 15_000,
+        maxRetries: 3,
       })
+      const response = await client.request("GET", `${VT_API_BASE}/files/${normalizedHash}`)
 
       if (response.status === 404) {
         const result = {
@@ -135,14 +139,16 @@ export const VtHashLookup = tool({
       }
 
       if (!response.ok) {
-        const body = await response.text()
+        // Structured, non-retryable surface of the provider failure. The body
+        // preview comes from ResilientHttpClient's sanitized error details.
         return {
-          output: `Error: VT API returned ${response.status}: ${body}`,
+          output: `Error: VirusTotal request failed permanently (HTTP ${response.status}). ` +
+            `Check API key validity and quota; the resilient client already applied timeout/retry policy.`,
           title: "VirusTotal Error",
         }
       }
 
-      const data = await response.json() as any
+      const data = JSON.parse(response.text) as any
       const attrs = data?.data?.attributes || {}
       const stats = attrs.last_analysis_stats || {}
 

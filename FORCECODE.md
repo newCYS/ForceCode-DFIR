@@ -2,8 +2,10 @@
 
 ## Safety Boundaries (Non-Negotiable)
 
-These rules are encoded here and enforced by agent prompts + permission defaults.
-They are product-scoping decisions, not suggestions for model judgment.
+These rules are now enforced by executable code (@forcecode/security), not merely described:
+host-shell lockdown at the shared exec layer, sandbox-only untrusted execution, HMAC-signed
+custody chains, RBAC/case authorization, LLM deployment-mode policy and audit logging.
+See docs/SANDBOX-MODEL.md and docs/SECURITY-AUDIT.md.
 
 ### 1. No Malware Execution Outside the Sandbox
 - `sandbox_execute` is the **only** path to running an untrusted sample.

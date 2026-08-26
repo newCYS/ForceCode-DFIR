@@ -68,6 +68,7 @@ export const Radare2 = tool({
       tool: "radare2",
       command: cmd,
       ctx,
+      timeout: Math.min(Math.max(1000, args.timeout || 60_000), 600_000),
       metadata: { binary: args.binary, mode: args.mode },
     })
 

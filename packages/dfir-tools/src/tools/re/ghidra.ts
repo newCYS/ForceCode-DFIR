@@ -129,6 +129,7 @@ export const Ghidra = tool({
       tool: "ghidra",
       command: cmd,
       ctx,
+      timeout: 300_000,
       metadata: { binary: args.binary, mode: args.mode },
       env: { FC_GHIDRA_MODE: args.mode },
     })

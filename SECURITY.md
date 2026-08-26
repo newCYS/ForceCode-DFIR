@@ -1,47 +1,83 @@
-# Security
+# ForceCode DFIR — Security Policy
 
-## IMPORTANT
+ForceCode DFIR is a Digital Forensics & Incident Response platform. It processes actively
+malicious evidence: malware samples, memory/disk images, PCAPs, hostile documents. Its
+security model assumes the evidence is attacking the workstation that holds it.
 
-We do not accept AI generated security reports. We receive a large number of
-these and we absolutely do not have the resources to review them all. If you
-submit one that will be an automatic ban from the project.
+This policy is ForceCode-specific. It does **not** describe upstream OpenCode's threat model.
 
-## Threat Model
+## Threat model summary
 
-### Overview
+- Evidence may be malicious; parsers are treated as an attack surface.
+- Agents may be prompt-injected; no control depends on model behavior or prompts.
+- UI permission dialogs are human-factors tooling, NOT security boundaries.
+- Security boundaries are enforced in executable code and proven by automated tests
+  (see `docs/SANDBOX-MODEL.md`, `docs/THREAT-MODEL.md`).
 
-OpenCode is an AI-powered coding assistant that runs locally on your machine. It provides an agent system with access to powerful tools including shell execution, file operations, and web access.
+## Host execution policy
 
-### No Sandbox
+Direct host shell execution by agents is **denied by default** at the lowest shared
+execution layer, independent of permission rules, config, or UI. Enabling it requires a
+deliberate two-key administrative override (`FORCECODE_HOST_SHELL=allow` plus the admin
+flag) intended only for break-glass maintenance. Every denial is recorded in the
+append-only audit trail. Untrusted artifacts execute exclusively inside the hardened,
+network-disabled sandbox containers described in `docs/SANDBOX-MODEL.md`.
 
-OpenCode does **not** sandbox the agent. The permission system exists as a UX feature to help users stay aware of what actions the agent is taking - it prompts for confirmation before executing commands, writing files, etc. However, it is not designed to provide security isolation.
+## Sandbox model
 
-If you need true isolation, run OpenCode inside a Docker container or VM.
+Untrusted code runs only via `sandbox_execute` → `SandboxExecutor`: disposable containers
+with `--network none`, all capabilities dropped, read-only rootfs, noexec tmpfs, memory/
+pids/cpu ceilings, evidence bind-mounted read-only from a copy-scoped staging directory.
+Policy gates run BEFORE any interactive approval; AIR_GAPPED deployments deny sandbox
+execution entirely. A regression suite (`packages/dfir-tools/test/sandbox-enforcement.test.ts`)
+fails CI if direct execution paths reappear.
 
-### Server Mode
+## External AI data policy
 
-Server mode is opt-in only. When enabled, set `OPENCODE_SERVER_PASSWORD` to require HTTP Basic Auth. Without this, the server runs unauthenticated (with a warning). It is the end user's responsibility to secure the server - any functionality it provides is not a vulnerability.
+Deployment modes (`FORCECODE_DEPLOYMENT_MODE`): CLOUD / ON_PREM / OFFLINE / AIR_GAPPED.
+Data policies (`FORCECODE_DATA_POLICY`): ALLOW_EXTERNAL_AI / DENY_EXTERNAL_AI /
+REDACT_BEFORE_EXTERNAL_AI / LOCAL_ONLY. The router is enforced where model SDKs resolve;
+blocked providers raise typed errors and both allow/deny decisions are audited without
+prompt payloads. Credential redaction runs on content routed under REDACT policies.
 
-### Out of Scope
+## Chain-of-custody security
 
-| Category                        | Rationale                                                               |
-| ------------------------------- | ----------------------------------------------------------------------- |
-| **Server access when opted-in** | If you enable server mode, API access is expected behavior              |
-| **Sandbox escapes**             | The permission system is not a sandbox (see above)                      |
-| **LLM provider data handling**  | Data sent to your configured LLM provider is governed by their policies |
-| **MCP server behavior**         | External MCP servers you configure are outside our trust boundary       |
-| **Malicious config files**      | Users control their own config; modifying it is not an attack vector    |
+Custody events are individually hash-chained AND HMAC-SHA256-signed with machine-local
+keys (key IDs + rotation). Verification returns structured results detecting modified,
+deleted, reordered, or foreign-signed events; legacy unkeyed entries are linkage-checked
+and reported separately. Keys never appear in logs, reports, or API responses. See
+`docs/SANDBOX-MODEL.md §7` for key storage/rotation guidance.
 
----
+## Authentication & authorization
 
-# Reporting Security Issues
+Enterprise identity is provider-neutral: OIDC (Azure AD/Entra-ready), OAuth2, and local
+scrypt-based auth for offline installs. RBAC spans users → organizations → teams → cases
+with deny-by-default case access and six roles (viewer, analyst, investigator, case_manager,
+security_admin, org_admin). All authorization checks run server/service-side.
 
-We appreciate your efforts to responsibly disclose your findings, and will make every effort to acknowledge your contributions.
+## Sensitive evidence handling
 
-To report a security issue, please use the GitHub Security Advisory ["Report a Vulnerability"](https://github.com/anomalyco/opencode/security/advisories/new) tab.
+- Originals are immutable; analysis works on copies; everything is hashed at intake.
+- Resource limits reject oversized/bomb inputs before processing.
+- Secrets are redacted before content may leave the host under REDACT policies.
+- Errors and logs are sanitized so API keys/tokens never leak.
 
-The team will send a response indicating the next steps in handling your report. After the initial reply to your report, the security team will keep you informed of the progress towards a fix and full announcement, and may ask for additional information or guidance.
+## Supported versions
 
-## Escalation
+Security fixes target `main` and the latest tagged release.
 
-If you do not receive an acknowledgement of your report within 6 business days, you may send an email to security@anoma.ly
+## Reporting a vulnerability
+
+1. Preferred: open a GitHub Security Advisory ("Report a vulnerability") on this repository.
+2. Include reproduction steps, affected component(s), and impact assessment.
+3. Please do not open public issues for exploitable findings.
+4. We aim to acknowledge within 5 business days and provide a coordinated timeline.
+
+Out of scope: upstream OpenCode runtime bugs unrelated to DFIR enforcement (report those
+upstream), theoretical attacks requiring local admin already present, and social engineering
+of operators.
+
+## Security contact
+
+GitHub Security Advisory (preferred). Escalations may reference the contact listed in the
+repository owner's profile. Do not email sensitive evidence samples.

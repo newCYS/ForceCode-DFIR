@@ -28,6 +28,7 @@ import { optional } from "@opencode-ai/core/schema"
 import { ProviderTransform } from "./transform"
 import { ProviderV2 } from "@opencode-ai/core/provider"
 import { ModelV2 } from "@opencode-ai/core/model"
+import { AuditService, LlmRouter, PolicyDeniedError } from "@forcecode/security"
 import { ModelStatus } from "./model-status"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { ProviderError } from "./error"
@@ -1145,6 +1146,19 @@ export class NoModelsError extends Schema.TaggedErrorClass<NoModelsError>()("Pro
 export type DefaultModelError = ModelNotFoundError | NoProvidersError | NoModelsError
 export type Error = ModelNotFoundError | InitError | NoProvidersError | NoModelsError
 
+/**
+ * ForceCode: raised when the LLM router's deployment mode / data policy
+ * forbids sending prompts to the resolved endpoint. Fail closed.
+ */
+export class LlmPolicyDeniedError extends Schema.TaggedErrorClass<LlmPolicyDeniedError>()("LlmPolicyDeniedError", {
+  provider: Schema.String,
+  reason: Schema.String,
+}) {
+  override get message() {
+    return `AI provider '${this.provider}' blocked by ForceCode data policy: ${this.reason}`
+  }
+}
+
 export interface Interface {
   readonly list: () => Effect.Effect<Record<ProviderV2.ID, Info>>
   readonly getProvider: (providerID: ProviderV2.ID) => Effect.Effect<Info>
@@ -1712,6 +1726,38 @@ const layer = Layer.effect(
         })
 
         if (baseURL !== undefined) options["baseURL"] = baseURL
+
+        // FORCECODE AI DATA POLICY — enforced at SDK resolution, the single
+        // choke point every model call passes through. Deployment modes
+        // (CLOUD/ON_PREM/OFFLINE/AIR_GAPPED via FORCECODE_DEPLOYMENT_MODE)
+        // and data policies (FORCECODE_DATA_POLICY) decide whether this
+        // endpoint may receive prompts. Decisions are audited WITHOUT payload.
+        if (baseURL !== undefined) {
+          const router = new LlmRouter()
+          try {
+            const decision = router.guard({ provider: model.providerID, endpoint: baseURL, model: model.id })
+            new AuditService().log({
+              actor: "llm_router",
+              action: "llm_provider_request",
+              resource: `${model.providerID}/${model.id}`,
+              result: "allow",
+              details: decision.meta,
+            })
+          } catch (error) {
+            if (error instanceof PolicyDeniedError) {
+              new AuditService().log({
+                actor: "llm_router",
+                action: "llm_provider_request",
+                resource: `${model.providerID}/${model.id}`,
+                result: "deny",
+                details: error.details,
+              })
+              throw new LlmPolicyDeniedError({ provider: model.providerID, reason: error.message })
+            }
+            throw error
+          }
+        }
+
         if (options["apiKey"] === undefined && provider.key) options["apiKey"] = provider.key
         if (model.headers)
           options["headers"] = {

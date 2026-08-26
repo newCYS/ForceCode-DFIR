@@ -1,5 +1,5 @@
 import { tool } from "@opencode-ai/plugin"
-import { execWithCustody } from "../lib/exec"
+import { execWithCustody, assertEvidenceWithinLimits } from "../lib/exec"
 import { existsSync } from "fs"
 
 export const exiftoolExtract = tool({
@@ -14,20 +14,18 @@ export const exiftoolExtract = tool({
     if (!existsSync(args.target)) {
       return { output: `Error: File not found: ${args.target}`, title: "File Not Found" }
     }
+    assertEvidenceWithinLimits(args.target)
 
     const format = args.format || "json"
-    const all = args.all !== false ? "-all" : ""
+    const all = args.all !== false
 
-    let formatFlag = ""
-    if (format === "json") formatFlag = "-json"
-    else if (format === "csv") formatFlag = "-csv"
+    const execArgs: string[] = []
+    if (format === "json") execArgs.push("-json")
+    else if (format === "csv") execArgs.push("-csv")
+    if (all) execArgs.push("-all")
+    execArgs.push(args.target)
 
-    const result = execWithCustody(
-      ctx.directory,
-      "exiftool",
-      { target: args.target, format, all },
-      `exiftool ${formatFlag} ${all} "${args.target}"`
-    )
+    const result = execWithCustody(ctx.directory, "exiftool", { target: args.target, format, all }, "exiftool", execArgs)
 
     if (result.exitCode !== 0) {
       return {

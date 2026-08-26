@@ -1,5 +1,5 @@
 import { tool } from "@opencode-ai/plugin"
-import { execWithCustody, requireCapability } from "../lib/exec"
+import { execWithCustody, requireCapability, assertEvidenceWithinLimits } from "../lib/exec"
 import { existsSync, readFileSync, writeFileSync, unlinkSync } from "fs"
 import { join } from "path"
 
@@ -20,16 +20,17 @@ export const yaraScan = tool({
     if (!existsSync(args.rules)) {
       return { output: `Error: Rules file not found: ${args.rules}`, title: "Rules Not Found" }
     }
+    assertEvidenceWithinLimits(args.target)
 
-    const tags = args.tags ? `-t ${args.tags}` : ""
+    const tags = args.tags ? ["-t", args.tags] : []
     const limit = args.limit || 100
 
-    const result = execWithCustody(
-      ctx.directory,
-      "yara",
-      { target: args.target, rules: args.rules, tags, limit },
-      `yara -r ${tags} "${args.rules}" "${args.target}"`
-    )
+    const result = execWithCustody(ctx.directory, "yara", { target: args.target, rules: args.rules, tags: args.tags, limit }, "yara", [
+      "-r",
+      ...tags,
+      args.rules,
+      args.target,
+    ])
 
     const matches = result.stdout.split("\n").filter((l) => l.trim())
     const truncated = matches.slice(0, limit)
@@ -69,13 +70,13 @@ export const yaraCreateRule = tool({
     if (!existsSync(args.target)) {
       return { output: `Error: File not found: ${args.target}`, title: "File Not Found" }
     }
+    assertEvidenceWithinLimits(args.target)
 
-    const stringsResult = execWithCustody(
-      ctx.directory,
-      "strings",
-      { target: args.target, minLength: 6 },
-      `strings -n 6 "${args.target}"`
-    )
+    const stringsResult = execWithCustody(ctx.directory, "strings", { target: args.target, minLength: 6 }, "strings", [
+      "-n",
+      "6",
+      args.target,
+    ])
 
     const ruleName = args.name || `rule_${Date.now()}`
     const description = args.description || `Auto-generated rule for ${args.target}`

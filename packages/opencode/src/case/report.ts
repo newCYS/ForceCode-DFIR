@@ -1,14 +1,21 @@
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "fs"
 import { join } from "path"
-import { createHash } from "crypto"
+import { CustodyService } from "@forcecode/security"
 
+/**
+ * Custody log entries. v1 (legacy) entries used `tool`; v2 keyed entries
+ * (written by @forcecode/security CustodyService) use `action`. Both shapes
+ * are accepted when building timelines.
+ */
 export interface CustodyEntry {
   timestamp: string
-  tool: string
-  args: Record<string, unknown>
+  tool?: string
+  action?: string
+  args?: Record<string, unknown>
   inputHash?: string
   outputHash?: string
-  operator: string
+  operator?: string
+  actor?: string
   previousHash: string
   hash: string
 }
@@ -59,10 +66,10 @@ export function buildTimeline(caseDir: string): TimelineEvent[] {
       const entry: CustodyEntry = JSON.parse(line)
       events.push({
         timestamp: entry.timestamp,
-        tool: entry.tool,
+        tool: entry.action ?? entry.tool ?? "unknown",
         action: formatAction(entry),
-        details: entry.args,
-        operator: entry.operator,
+        details: entry.args ?? {},
+        operator: entry.actor ?? entry.operator ?? "unknown",
       })
     } catch {
       continue
@@ -73,8 +80,8 @@ export function buildTimeline(caseDir: string): TimelineEvent[] {
 }
 
 function formatAction(entry: CustodyEntry): string {
-  const tool = entry.tool
-  const args = entry.args
+  const tool = entry.action ?? entry.tool ?? "unknown"
+  const args = entry.args ?? {}
 
   switch (tool) {
     case "evidence.add":
@@ -110,54 +117,29 @@ function formatAction(entry: CustodyEntry): string {
   }
 }
 
+/**
+ * Verify a case's custody chain using the centralized cryptographic verifier
+ * (@forcecode/security). Single source of truth — the previous local
+ * linkage-only duplicate is retired; HMAC authenticity and key handling now
+ * come from the shared service.
+ */
 export function verifyCustodyChain(caseDir: string): {
   valid: boolean
   totalEntries: number
+  verifiedEntries: number
+  legacyEntries: number
   brokenAt?: number
   error?: string
 } {
-  const logPath = join(caseDir, "custody.jsonl")
-  if (!existsSync(logPath)) {
-    return { valid: true, totalEntries: 0 }
+  const result = new CustodyService().verify(caseDir)
+  return {
+    valid: result.valid,
+    totalEntries: result.totalEntries,
+    verifiedEntries: result.verifiedEntries,
+    legacyEntries: result.legacyEntries,
+    ...(result.brokenAt !== undefined ? { brokenAt: result.brokenAt } : {}),
+    ...(result.reason ? { error: result.reason } : {}),
   }
-
-  const content = readFileSync(logPath, "utf-8").trim()
-  if (!content) {
-    return { valid: true, totalEntries: 0 }
-  }
-
-  const lines = content.split("\n")
-  const entries: Array<{ hash: string; previousHash: string }> = []
-
-  for (let i = 0; i < lines.length; i++) {
-    try {
-      const entry = JSON.parse(lines[i])
-      entries.push({
-        hash: entry.hash,
-        previousHash: entry.previousHash,
-      })
-    } catch {
-      return {
-        valid: false,
-        totalEntries: lines.length,
-        brokenAt: i,
-        error: `Invalid JSON at line ${i + 1}`,
-      }
-    }
-  }
-
-  for (let i = 1; i < entries.length; i++) {
-    if (entries[i].previousHash !== entries[i - 1].hash) {
-      return {
-        valid: false,
-        totalEntries: entries.length,
-        brokenAt: i,
-        error: `Chain broken at entry ${i + 1}: expected previousHash=${entries[i - 1].hash}, got ${entries[i].previousHash}`,
-      }
-    }
-  }
-
-  return { valid: true, totalEntries: entries.length }
 }
 
 function extractFindings(timeline: TimelineEvent[]): Finding[] {

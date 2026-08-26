@@ -6,6 +6,7 @@ import { Deferred, Effect, Layer, Context } from "effect"
 import os from "os"
 import { PermissionV1 } from "@opencode-ai/core/v1/permission"
 import { EventV2Bridge } from "@/event-v2-bridge"
+import { AuditService } from "@forcecode/security"
 
 export const Event = PermissionV1.Event
 
@@ -73,6 +74,20 @@ const layer = Layer.effect(
         const rule = evaluate(request.permission, pattern, ruleset, approved)
         yield* Effect.logInfo("evaluated", { permission: request.permission, pattern, action: rule })
         if (rule.action === "deny") {
+          // ForceCode: security-relevant denials are recorded to the
+          // append-only audit trail. Best-effort — auditing must never break
+          // the denial itself.
+          yield* Effect.tryPromise({
+            try: async () =>
+              new AuditService().log({
+                actor: request.sessionID ?? "agent",
+                action: "host_execution_blocked",
+                resource: `${request.permission}:${pattern}`.slice(0, 200),
+                result: "deny",
+                details: { tool: request.tool ?? request.permission, rule_action: rule.action },
+              }),
+            catch: () => undefined,
+          }).pipe(Effect.ignore)
           return yield* new PermissionV1.DeniedError({
             ruleset: ruleset.filter((rule) => Wildcard.match(request.permission, rule.permission)),
           })

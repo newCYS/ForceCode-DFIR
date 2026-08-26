@@ -1,14 +1,41 @@
-import { execSync, execFileSync, type ExecSyncOptions } from "child_process"
-import { appendFileSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "fs"
-import { join } from "path"
+/**
+ * ForceCode DFIR — centralized execution + custody library.
+ *
+ * SECURITY BOUNDARY: every external process spawn performed by a DFIR tool
+ * MUST go through execFile()/runAndLog()/execWithCustody() in this module.
+ * The shared layer enforces:
+ *
+ *   1. ExecutionPolicy gates (approved-binary allowlist; shells/interpreters
+ *      are hard-rejected with DirectHostExecutionError).
+ *   2. Finite timeouts and output caps on EVERY invocation (fail closed when
+ *      a caller omits a timeout).
+ *   3. Cryptographically keyed chain-of-custody logging (HMAC-SHA256, key
+ *      rotation) via @forcecode/security's CustodyService.
+ *
+ * There is no sanctioned path from an agent/tool to a host shell here. See
+ * docs/SANDBOX-MODEL.md for the execution policy matrix.
+ */
+
+import { execFileSync } from "child_process"
 import { createHash } from "crypto"
+import {
+  CustodyService,
+  DirectHostExecutionError,
+  ExecutionPolicy,
+  OperationClass,
+  executionPolicy as sharedPolicy,
+  resourceLimiter as sharedLimiter,
+} from "@forcecode/security"
 
 const capabilityCache = new Map<string, boolean>()
 
 export function checkCapability(binary: string): boolean {
   if (capabilityCache.has(binary)) return capabilityCache.get(binary)!
-
   try {
+    // Capability probes run fixed argv ("where"/"which" + name): no shell,
+    // finite timeout, never attacker-controlled beyond the binary NAME which
+    // is validated by the policy allowlist check below.
+    sharedPolicy.assertHostBinaryApproved(binary)
     if (process.platform === "win32") {
       execFileSync("where", [binary], { encoding: "utf-8", stdio: "pipe", timeout: 5000 })
     } else {
@@ -39,7 +66,7 @@ export function requireCapability(binary: string): void {
   if (!checkCapability(binary)) {
     throw new Error(
       `Tool '${binary}' is not installed. ` +
-      `Run 'apt install ${binary}' (Kali/Debian) or equivalent for your platform.`
+        `Run 'apt install ${binary}' (Kali/Debian) or equivalent for your platform.`,
     )
   }
 }
@@ -49,7 +76,7 @@ export function requireCapabilities(...binaries: string[]): void {
   if (missing.length > 0) {
     throw new Error(
       `Required tools not installed: ${missing.join(", ")}. ` +
-      `Run 'apt install ${missing.join(" ")}' (Kali/Debian) or equivalent.`
+        `Run 'apt install ${missing.join(" ")}' (Kali/Debian) or equivalent.`,
     )
   }
 }
@@ -60,91 +87,88 @@ export interface ExecResult {
   exitCode: number
 }
 
-export interface ExecOptions extends ExecSyncOptions {
-  timeout?: number
-  maxBuffer?: number
+// ---------------------------------------------------------------------------
+// Chain of custody (v2 — HMAC-keyed event chaining via @forcecode/security)
+// ---------------------------------------------------------------------------
+
+const custodyServices = new Map<string, CustodyService>()
+
+function getCustodyService(caseDir: string): CustodyService {
+  // One service per case directory keeps per-case caches consistent while
+  // sharing the machine-wide signing keystore under ~/.forcecode/keys.
+  let svc = custodyServices.get(caseDir)
+  if (!svc) {
+    svc = new CustodyService()
+    custodyServices.set(caseDir, svc)
+  }
+  return svc
 }
 
-const CUSTODY_LOG = "custody.jsonl"
-
-function getCustodyPath(caseDir: string): string {
-  return join(caseDir, CUSTODY_LOG)
+/** Verify a case's custody chain. Delegates to @forcecode/security. */
+export function verifyCustodyChain(caseDir: string) {
+  return getCustodyService(caseDir).verify(caseDir)
 }
 
-function computePreviousHash(caseDir: string): string {
-  const logPath = getCustodyPath(caseDir)
-  if (!existsSync(logPath)) return "0".repeat(64)
-  const content = readFileSync(logPath, "utf-8").trim()
-  if (!content) return "0".repeat(64)
-  const lines = content.split("\n")
-  const lastLine = lines[lines.length - 1]
+export interface CustodyEntryInput {
+  tool: string
+  args?: Record<string, unknown>
+  inputHash?: string
+  outputHash?: string
+  operator?: string
+  /** Legacy field from the pre-v2 API; stored as a truncated args preview. */
+  output?: string
+}
+
+/**
+ * Append a keyed, chained custody event to <caseDir>/custody.jsonl.
+ * Events are signed with the active custody key (see CustodyKeyStore docs).
+ */
+export function logCustodyEntry(caseDir: string, entry: CustodyEntryInput): void {
+  const args = { ...(entry.args ?? {}) }
+  if (entry.output) args["output_preview"] = entry.output.substring(0, 1000)
   try {
-    const entry = JSON.parse(lastLine)
-    return entry.hash || "0".repeat(64)
-  } catch {
-    return "0".repeat(64)
+    getCustodyService(caseDir).append(caseDir, {
+      action: entry.tool,
+      args,
+      inputHash: entry.inputHash ?? "none",
+      outputHash: entry.outputHash ?? "none",
+      actor: entry.operator,
+    })
+  } catch (error) {
+    // Custody failures must not silently corrupt evidence handling: surface loudly.
+    throw new Error(
+      `chain-of-custody write failed for '${entry.tool}': ${(error as Error).message}. ` +
+        `The operation was NOT recorded; investigate custody key configuration before continuing.`,
+    )
   }
 }
 
-function sha256(data: string | Buffer): string {
-  return createHash("sha256").update(data).digest("hex")
-}
-
-export function logCustodyEntry(
-  caseDir: string,
-  entry: {
-    tool: string
-    args: Record<string, unknown>
-    inputHash?: string
-    outputHash?: string
-    output?: string
-    operator?: string
-  }
-): void {
-  const logPath = getCustodyPath(caseDir)
-  const previousHash = computePreviousHash(caseDir)
-
-  const custodyEntry = {
-    timestamp: new Date().toISOString(),
-    tool: entry.tool,
-    args: entry.args,
-    inputHash: entry.inputHash || "none",
-    outputHash: entry.outputHash || "none",
-    operator: entry.operator || process.env.USER || "unknown",
-    previousHash,
-    hash: "",
-  }
-
-  const contentToHash = JSON.stringify({
-    ...custodyEntry,
-    hash: undefined,
-  })
-  custodyEntry.hash = sha256(contentToHash)
-
-  if (!existsSync(caseDir)) {
-    mkdirSync(caseDir, { recursive: true })
-  }
-
-  appendFileSync(logPath, JSON.stringify(custodyEntry) + "\n")
-}
+// ---------------------------------------------------------------------------
+// Execution
+// ---------------------------------------------------------------------------
 
 export interface ExecFileOptions {
+  /** Wall-clock budget in ms. Defaults to the limiter's maxExecutionMs. */
   timeout?: number
   maxBuffer?: number
   cwd?: string
   env?: Record<string, string>
 }
 
-export function execFile(
-  file: string,
-  args: string[],
-  options: ExecFileOptions = {}
-): ExecResult {
-  const { timeout = 30000, maxBuffer = 10 * 1024 * 1024, ...execOptions } = options
+const DEFAULT_EXEC_TIMEOUT = 30_000
 
-  const mergedEnv = options.env
-    ? { ...process.env, ...options.env }
-    : undefined
+/**
+ * The ONLY sanctioned host-process spawn primitive for DFIR tools.
+ * Enforces the approved-binary allowlist at the lowest shared layer.
+ */
+export function execFile(file: string, args: string[], options: ExecFileOptions = {}): ExecResult {
+  // HARD BOUNDARY (fail closed): reject shells/interpreters/unapproved binaries.
+  sharedPolicy.assertHostBinaryApproved(file)
+
+  const timeout = options.timeout ?? DEFAULT_EXEC_TIMEOUT
+  const maxBuffer = options.maxBuffer ?? sharedLimiter.limits.maxOutputBytes
+
+  const mergedEnv = options.env ? { ...process.env, ...options.env } : undefined
 
   try {
     const stdout = execFileSync(file, args, {
@@ -152,7 +176,7 @@ export function execFile(
       timeout,
       maxBuffer,
       stdio: ["pipe", "pipe", "pipe"],
-      ...execOptions,
+      ...(options.cwd ? { cwd: options.cwd } : {}),
       env: mergedEnv,
     })
     return { stdout: stdout || "", stderr: "", exitCode: 0 }
@@ -171,8 +195,11 @@ export function execWithCustody(
   args: Record<string, unknown>,
   file: string,
   execArgs: string[],
-  options: ExecFileOptions = {}
+  options: ExecFileOptions = {},
 ): ExecResult {
+  // Policy gate FIRST — denied operations never reach custody or execution.
+  sharedPolicy.assertHostBinaryApproved(file)
+
   logCustodyEntry(caseDir, { tool, args })
 
   const result = execFile(file, execArgs, options)
@@ -188,23 +215,45 @@ export function execWithCustody(
   return result
 }
 
+function sha256(data: string | Buffer): string {
+  return createHash("sha256").update(data).digest("hex")
+}
+
 export interface RunAndLogOptions {
   tool: string
   command: string[]
   ctx: { directory: string; ask: (input: any) => Promise<void> }
   metadata?: Record<string, unknown>
   env?: Record<string, string>
+  /**
+   * Wall-clock budget for the underlying binary. Previously accepted by tools
+   * but silently ignored — now wired through to execFile().
+   */
+  timeout?: number
+  maxBuffer?: number
 }
 
+/**
+ * Execute a vetted forensic binary on the host with full custody logging.
+ * `command[0]` is validated against the approved allowlist; untrusted sample
+ * EXECUTION does not belong here — use sandbox_execute / SandboxExecutor.
+ */
 export async function runAndLog(options: RunAndLogOptions): Promise<ExecResult> {
   const [file, ...args] = options.command
+
+  // Policy gate FIRST — denied operations never reach custody or execution.
+  sharedPolicy.assertHostBinaryApproved(file)
 
   logCustodyEntry(options.ctx.directory, {
     tool: options.tool,
     args: { command: options.command, ...options.metadata },
   })
 
-  const result = execFile(file, args, { env: options.env })
+  const result = execFile(file, args, {
+    env: options.env,
+    timeout: options.timeout,
+    maxBuffer: options.maxBuffer,
+  })
 
   const outputHash = result.stdout ? sha256(result.stdout) : "empty"
   logCustodyEntry(options.ctx.directory, {
@@ -217,55 +266,16 @@ export async function runAndLog(options: RunAndLogOptions): Promise<ExecResult> 
   return result
 }
 
-export interface CustodyVerification {
-  valid: boolean
-  totalEntries: number
-  brokenAt?: number
-  error?: string
+// Shared security primitives re-exported so tools have a single import path.
+export { sharedPolicy as executionPolicy, sharedLimiter as resourceLimiter, DirectHostExecutionError, OperationClass }
+
+/** Convenience guard used by evidence-processing tools BEFORE heavy work. */
+export function assertEvidenceWithinLimits(path: string, kind: "file" | "archive" = "file"): { bytes: number } {
+  return sharedLimiter.assertFileSize(path, kind)
 }
 
-export function verifyCustodyChain(caseDir: string): CustodyVerification {
-  const logPath = getCustodyPath(caseDir)
-  if (!existsSync(logPath)) {
-    return { valid: true, totalEntries: 0 }
-  }
-
-  const content = readFileSync(logPath, "utf-8").trim()
-  if (!content) {
-    return { valid: true, totalEntries: 0 }
-  }
-
-  const lines = content.split("\n")
-  const entries: Array<{ hash: string; previousHash: string; index: number }> = []
-
-  for (let i = 0; i < lines.length; i++) {
-    try {
-      const entry = JSON.parse(lines[i])
-      entries.push({
-        hash: entry.hash,
-        previousHash: entry.previousHash,
-        index: i,
-      })
-    } catch {
-      return {
-        valid: false,
-        totalEntries: lines.length,
-        brokenAt: i,
-        error: `Invalid JSON at line ${i + 1}`,
-      }
-    }
-  }
-
-  for (let i = 1; i < entries.length; i++) {
-    if (entries[i].previousHash !== entries[i - 1].hash) {
-      return {
-        valid: false,
-        totalEntries: entries.length,
-        brokenAt: i,
-        error: `Chain broken at entry ${i + 1}: expected previousHash=${entries[i - 1].hash}, got ${entries[i].previousHash}`,
-      }
-    }
-  }
-
-  return { valid: true, totalEntries: entries.length }
+/** Truncate oversized tool output through the shared limiter. */
+export function limitOutput(text: string): { text: string; truncated: boolean } {
+  const out = sharedLimiter.truncateOutput(text)
+  return { text: out.text, truncated: out.truncated }
 }

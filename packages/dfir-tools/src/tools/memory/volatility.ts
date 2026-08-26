@@ -1,6 +1,7 @@
 import { tool } from "@opencode-ai/plugin"
-import { runAndLog, requireCapability } from "../../lib/exec"
+import { runAndLog, requireCapability, assertEvidenceWithinLimits } from "../../lib/exec"
 import { hashFile } from "../../lib/hash"
+import { existsSync } from "fs"
 
 const KNOWN_PLUGINS = [
   "windows.info",
@@ -34,6 +35,11 @@ export const Volatility = tool({
   async execute(args, ctx) {
     requireCapability("vol3")
 
+    if (!existsSync(args.image)) {
+      return { output: `Error: Memory image not found: ${args.image}`, title: "Image Not Found" }
+    }
+    assertEvidenceWithinLimits(args.image)
+
     await ctx.ask({
       permission: "volatility3",
       patterns: [args.image],
@@ -44,10 +50,13 @@ export const Volatility = tool({
     const imageHash = hashFile(args.image)
     const cmd = ["vol3", "-f", args.image, args.plugin, ...(args.args ?? [])]
 
+    // Memory analysis is slow; give it an explicit generous budget instead of
+    // silently falling back to the 30s default (which previously truncated runs).
     const result = await runAndLog({
       tool: "volatility3",
       command: cmd,
       ctx,
+      timeout: 600_000,
       metadata: { plugin: args.plugin, imageHash },
     })
 

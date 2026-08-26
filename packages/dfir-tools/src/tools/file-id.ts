@@ -1,5 +1,5 @@
 import { tool } from "@opencode-ai/plugin"
-import { execWithCustody } from "../lib/exec"
+import { execWithCustody, assertEvidenceWithinLimits } from "../lib/exec"
 import { multiHash } from "../lib/hash"
 import { existsSync } from "fs"
 import { basename } from "path"
@@ -14,17 +14,17 @@ export const fileIdentification = tool({
     if (!existsSync(args.target)) {
       return { output: `Error: File not found: ${args.target}`, title: "File Not Found" }
     }
+    assertEvidenceWithinLimits(args.target)
 
     const hashes = multiHash(args.target)
 
-    const fileResult = execWithCustody(ctx.directory, "file", { target: args.target }, `file "${args.target}"`)
+    const fileResult = execWithCustody(ctx.directory, "file", { target: args.target }, "file", ["-b", args.target])
 
-    const magicResult = execWithCustody(
-      ctx.directory,
-      "file-magic",
-      { target: args.target },
-      `file -b --mime-type "${args.target}"`
-    )
+    const magicResult = execWithCustody(ctx.directory, "file-magic", { target: args.target }, "file", [
+      "-b",
+      "--mime-type",
+      args.target,
+    ])
 
     const name = basename(args.target)
 

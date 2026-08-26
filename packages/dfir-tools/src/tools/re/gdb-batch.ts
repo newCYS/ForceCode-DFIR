@@ -80,6 +80,7 @@ export const GdbBatch = tool({
       tool: "gdb_batch",
       command: cmd,
       ctx,
+      timeout: Math.min(Math.max(1000, args.timeout || 30_000), 300_000),
       metadata: {
         containerId: args.containerId,
         pid: args.pid,

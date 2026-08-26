@@ -1,6 +1,7 @@
 import { tool } from "@opencode-ai/plugin"
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs"
 import { join } from "path"
+import { ResilientHttpClient } from "@forcecode/security"
 
 const SHODAN_CACHE_FILE = "shodan-cache.json"
 
@@ -86,8 +87,14 @@ export const ShodanLookup = tool({
     }
 
     try {
-      const url = `https://api.shodan.io/shodan/host/${encodeURIComponent(ip)}?key=${apiKey}`
-      const response = await fetch(url)
+      // NOTE: Shodan's REST API requires the key as a query parameter. The
+      // resilient client strips query strings from anything it surfaces in
+      // errors/logs, so the key never leaks through this layer.
+      const client = new ResilientHttpClient({ provider: "shodan", timeoutMs: 15_000, maxRetries: 3 })
+      const response = await client.request(
+        "GET",
+        `https://api.shodan.io/shodan/host/${encodeURIComponent(ip)}?key=${encodeURIComponent(apiKey)}`,
+      )
 
       if (response.status === 404) {
         const result = {
@@ -110,14 +117,14 @@ export const ShodanLookup = tool({
       }
 
       if (!response.ok) {
-        const body = await response.text()
         return {
-          output: `Error: Shodan API returned ${response.status}: ${body}`,
+          output: `Error: Shodan request failed permanently (HTTP ${response.status}). ` +
+            `Check SHODAN_API_KEY validity and quota; timeout/retry policy already applied.`,
           title: "Shodan Error",
         }
       }
 
-      const data = await response.json() as any
+      const data = JSON.parse(response.text) as any
 
       const result = {
         ip,

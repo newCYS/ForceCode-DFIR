@@ -1,6 +1,7 @@
 import { tool } from "@opencode-ai/plugin"
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs"
 import { join } from "path"
+import { ResilientHttpClient } from "@forcecode/security"
 
 const MISP_CACHE_FILE = "misp-cache.json"
 
@@ -91,32 +92,33 @@ export const MispLookup = tool({
     const type = args.indicatorType || detectIndicatorType(indicator)
 
     try {
-      const url = `${mispUrl}/attributes/restSearch`
-      const body = {
-        value: indicator,
-        type: type !== "auto" ? type : undefined,
-        limit: 10,
-      }
-
-      const response = await fetch(url, {
-        method: "POST",
+      const client = new ResilientHttpClient({
+        provider: "misp",
         headers: {
           "Authorization": apiKey,
           "Accept": "application/json",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(body),
+        timeoutMs: 20_000,
+        maxRetries: 3,
+      })
+      const response = await client.request("POST", `${mispUrl}/attributes/restSearch`, {
+        body: JSON.stringify({
+          value: indicator,
+          type: type !== "auto" ? type : undefined,
+          limit: 10,
+        }),
       })
 
       if (!response.ok) {
-        const text = await response.text()
         return {
-          output: `Error: MISP API returned ${response.status}: ${text}`,
+          output: `Error: MISP request failed permanently (HTTP ${response.status}). ` +
+            `Check MISP_URL/MISP_API_KEY configuration; timeout/retry policy already applied.`,
           title: "MISP Error",
         }
       }
 
-      const data = await response.json() as any
+      const data = JSON.parse(response.text) as any
       const attributes = data?.response || []
 
       const result = {

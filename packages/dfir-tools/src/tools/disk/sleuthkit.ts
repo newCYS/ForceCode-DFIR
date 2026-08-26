@@ -1,5 +1,6 @@
 import { tool } from "@opencode-ai/plugin"
-import { runAndLog, requireCapability } from "../../lib/exec"
+import { runAndLog, requireCapability, assertEvidenceWithinLimits } from "../../lib/exec"
+import { existsSync } from "fs"
 
 const COMMANDS = ["mmls", "fls", "fsstat", "icat", "blkls"] as const
 type Command = (typeof COMMANDS)[number]
@@ -19,6 +20,11 @@ export const Sleuthkit = tool({
   async execute(args, ctx) {
     requireCapability(args.command)
 
+    if (!existsSync(args.image)) {
+      return { output: `Error: Disk image not found: ${args.image}`, title: "Image Not Found" }
+    }
+    assertEvidenceWithinLimits(args.image)
+
     await ctx.ask({
       permission: "sleuthkit",
       patterns: [args.image],
@@ -32,6 +38,7 @@ export const Sleuthkit = tool({
       tool: `sleuthkit:${args.command}`,
       command: cmd,
       ctx,
+      timeout: 600_000,
       metadata: { image: args.image, offset: args.offset, inode: args.inode },
     })
 

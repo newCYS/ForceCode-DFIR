@@ -1,5 +1,6 @@
 import { tool } from "@opencode-ai/plugin"
-import { runAndLog, requireCapability, checkCapability } from "../../lib/exec"
+import { runAndLog, requireCapability, checkCapability, assertEvidenceWithinLimits } from "../../lib/exec"
+import { existsSync } from "fs"
 
 const MOBILE_MODES = ["manifest", "permissions", "certificate", "smali-list", "all"] as const
 
@@ -20,6 +21,11 @@ export const Mobile = tool({
       .describe("Analysis timeout in milliseconds (default: 120000)"),
   },
   async execute(args, ctx) {
+    if (!existsSync(args.apkPath)) {
+      return { output: `Error: APK not found: ${args.apkPath}`, title: "APK Not Found" }
+    }
+    assertEvidenceWithinLimits(args.apkPath)
+
     await ctx.ask({
       permission: "mobile",
       patterns: [args.apkPath],
@@ -27,6 +33,7 @@ export const Mobile = tool({
       metadata: { tool: "mobile", apkPath: args.apkPath, mode: args.mode },
     })
 
+    const analysisTimeout = Math.min(Math.max(1000, args.timeout || 120_000), 600_000)
     const outputs: string[] = []
 
     if (args.mode === "manifest" || args.mode === "all") {
@@ -35,6 +42,7 @@ export const Mobile = tool({
           tool: "mobile",
           command: ["apktool", "d", "-f", "-s", args.apkPath, "-o", `/tmp/apktool-${Date.now()}`],
           ctx,
+          timeout: analysisTimeout,
           metadata: { mode: "manifest", apkPath: args.apkPath },
         })
         outputs.push(`=== Manifest (apktool) ===\n${result.stdout}`)
@@ -47,6 +55,7 @@ export const Mobile = tool({
           tool: "mobile",
           command: ["androguard", "dump", "permissions", args.apkPath],
           ctx,
+          timeout: analysisTimeout,
           metadata: { mode: "permissions", apkPath: args.apkPath },
         })
         outputs.push(`=== Permissions (androguard) ===\n${result.stdout}`)
@@ -59,6 +68,7 @@ export const Mobile = tool({
           tool: "mobile",
           command: ["androguard", "dump", "certificate", args.apkPath],
           ctx,
+          timeout: analysisTimeout,
           metadata: { mode: "certificate", apkPath: args.apkPath },
         })
         outputs.push(`=== Certificate (androguard) ===\n${result.stdout}`)
@@ -71,6 +81,7 @@ export const Mobile = tool({
           tool: "mobile",
           command: ["apktool", "d", "-f", args.apkPath, "-o", `/tmp/apktool-smali-${Date.now()}`],
           ctx,
+          timeout: analysisTimeout,
           metadata: { mode: "smali-list", apkPath: args.apkPath },
         })
         outputs.push(`=== Smali Decompilation ===\n${result.stdout}`)

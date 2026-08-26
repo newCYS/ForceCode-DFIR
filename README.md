@@ -39,6 +39,17 @@
 
 ---
 
+## Security Architecture
+
+ForceCode enforces security in executable code, not prompts:
+
+* **Host execution lockdown** - agents cannot run shell commands on the analyst host; untrusted samples execute only in hardened, network-disabled sandbox containers (see [docs/SANDBOX-MODEL.md](docs/SANDBOX-MODEL.md)).
+* **Cryptographic chain of custody** - HMAC-signed, hash-chained custody events with key rotation; tampering is detectable via structured verification.
+* **RBAC + enterprise auth** - users, teams, and deny-by-default case authorization; OIDC-ready identity layer for Azure AD/Entra.
+* **AI data-loss prevention** - CLOUD / ON_PREM / OFFLINE / AIR_GAPPED deployment modes with redaction policies before evidence reaches external LLMs ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+* **SIEM integration** - Splunk HEC, Microsoft Sentinel, TheHive, signed webhooks ([docs/THREAT-MODEL.md](docs/THREAT-MODEL.md)).
+
+See [SECURITY.md](SECURITY.md) for the full security policy and reporting process.
 ## 🚀 Quick Install
 
 Install ForceCode DFIR with a single command on supported Linux environments, including Kali Linux and WSL:

@@ -1,5 +1,5 @@
 import { tool } from "@opencode-ai/plugin"
-import { execWithCustody } from "../lib/exec"
+import { execWithCustody, assertEvidenceWithinLimits } from "../lib/exec"
 import { multiHash, hashFile } from "../lib/hash"
 import { existsSync, statSync } from "fs"
 import { basename } from "path"
@@ -66,12 +66,19 @@ export const hashDirectory = tool({
 
     const pattern = args.pattern || "*"
 
-    const result = execWithCustody(
-      ctx.directory,
-      "hash-directory",
-      { target: args.target, pattern },
-      `find "${args.target}" -type f -name "${pattern}" -exec sha256sum {} \\;`
-    )
+    // argv-only invocation of find; both `find` and `sha256sum` are on the
+    // approved host-binary allowlist and no shell interprets the pattern.
+    const result = execWithCustody(ctx.directory, "hash-directory", { target: args.target, pattern }, "find", [
+      args.target,
+      "-type",
+      "f",
+      "-name",
+      pattern,
+      "-exec",
+      "sha256sum",
+      "{}",
+      "\\;",
+    ])
 
     const lines = result.stdout.split("\n").filter((l) => l.trim())
 

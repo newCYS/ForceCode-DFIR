@@ -1,0 +1,17 @@
+{
+  "name": "@forcecode/security",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ForceCode DFIR centralized security services: execution policy, RBAC, authentication, cryptographic chain of custody, audit logging, LLM data policy, SIEM integrations, resilient HTTP, resource limits.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "catalog:"
+  }
+}

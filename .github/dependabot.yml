@@ -1,0 +1,29 @@
+version: 2
+updates:
+  # Root workspace manifest — Bun monorepo. Dependabot groups all security
+  # updates so CI's osv-scanner gate can clear in one pass.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "security"
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - "*"
+    allow:
+      - dependency-type: "direct"
+      - dependency-type: "indirect"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "ci"

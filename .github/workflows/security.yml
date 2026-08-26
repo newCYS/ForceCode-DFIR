@@ -1,0 +1,72 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Nightly vulnerability + secret scan (catches new CVEs between PRs).
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  vulnerabilities:
+    name: Dependency vulnerabilities (osv-scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # osv-scanner reads bun.lock directly and covers transitive deps.
+      - uses: google/osv-scanner-action/osv-scanner-action@v2
+        with:
+          scan-args: |-
+            --lockfile=./bun.lock
+            --format=table
+        continue-on-error: false
+
+  secrets:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codeql:
+    name: Static analysis (CodeQL)
+    permissions:
+      security-events: write
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+
+  dfir-security-tests:
+    name: ForceCode security test suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Typecheck security packages
+        run: |
+          cd packages/security && bun run typecheck
+          cd ../dfir-tools && bun run typecheck
+      - name: Run @forcecode/security tests (RBAC, custody, sandbox policy, LLM DLP, SIEM)
+        run: |
+          cd packages/security && bun test
+      - name: Run dfir-tools sandbox regression suite
+        run: |
+          cd packages/dfir-tools && bun test

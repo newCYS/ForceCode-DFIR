@@ -1,6 +1,7 @@
 import { tool } from "@opencode-ai/plugin"
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs"
 import { join } from "path"
+import { ResilientHttpClient } from "@forcecode/security"
 
 const ABUSEIPDB_CACHE_FILE = "abuseipdb-cache.json"
 
@@ -86,23 +87,26 @@ export const AbuseIPDBLookup = tool({
     }
 
     try {
-      const url = `https://api.abuseipdb.com/api/v2/check?ipAddress=${encodeURIComponent(ip)}&maxAgeInDays=90`
-      const response = await fetch(url, {
-        headers: {
-          "Key": apiKey,
-          "Accept": "application/json",
-        },
+      const client = new ResilientHttpClient({
+        provider: "abuseipdb",
+        headers: { Key: apiKey, Accept: "application/json" },
+        timeoutMs: 15_000,
+        maxRetries: 3,
       })
+      const response = await client.request(
+        "GET",
+        `https://api.abuseipdb.com/api/v2/check?ipAddress=${encodeURIComponent(ip)}&maxAgeInDays=90`,
+      )
 
       if (!response.ok) {
-        const body = await response.text()
         return {
-          output: `Error: AbuseIPDB API returned ${response.status}: ${body}`,
+          output: `Error: AbuseIPDB request failed permanently (HTTP ${response.status}). ` +
+            `Check API key validity and quota; timeout/retry policy already applied.`,
           title: "AbuseIPDB Error",
         }
       }
 
-      const data = await response.json() as any
+      const data = JSON.parse(response.text) as any
       const info = data?.data || {}
 
       const result = {

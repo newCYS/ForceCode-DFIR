@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ForceCode Benchmark Run Manifest",
+  "type": "object",
+  "required": ["benchmark", "dataset", "hardware", "runtime", "configuration", "result", "reproducibility"],
+  "properties": {
+    "benchmark": { "type": "string", "description": "Suite name under benchmarks/suites/" },
+    "date": { "type": "string", "format": "date-time" },
+    "commit": { "type": "string", "description": "Git SHA of the code under test" },
+    "dataset": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "sha256": { "type": "string" },
+        "source_url": { "type": "string" }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "required": ["cpu", "ram_gb"],
+      "properties": {
+        "cpu": { "type": "string" },
+        "ram_gb": { "type": "number" },
+        "storage": { "type": "string" }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": ["os", "engine"],
+      "properties": {
+        "os": { "type": "string" },
+        "engine": { "type": "string", "description": "bun/node version" },
+        "container_runtime": { "type": "string" }
+      }
+    },
+    "configuration": {
+      "type": "object",
+      "properties": {
+        "deployment_mode": { "enum": ["CLOUD", "ON_PREM", "OFFLINE", "AIR_GAPPED"] },
+        "resource_limits": { "type": "object" },
+        "sandbox_flags": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "model": {
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string" },
+        "id": { "type": "string" },
+        "temperature": { "type": "number" },
+        "seed": { "type": ["number", "null"] }
+      }
+    },
+    "result": {
+      "type": "object",
+      "required": ["metrics"],
+      "properties": {
+        "metrics": { "type": "object", "description": "metric name -> {value, unit}" }
+      }
+    },
+    "reproducibility": {
+      "type": "object",
+      "required": ["commands"],
+      "properties": {
+        "commands": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import { tool } from "@opencode-ai/plugin"
-import { runAndLog, requireCapability } from "../../lib/exec"
+import { runAndLog, requireCapability, assertEvidenceWithinLimits } from "../../lib/exec"
+import { existsSync } from "fs"
 
 export const Carving = tool({
   description:
@@ -15,6 +16,11 @@ export const Carving = tool({
   async execute(args, ctx) {
     requireCapability(args.engine)
 
+    if (!existsSync(args.image)) {
+      return { output: `Error: Image not found: ${args.image}`, title: "Image Not Found" }
+    }
+    assertEvidenceWithinLimits(args.image)
+
     await ctx.ask({
       permission: "carving",
       patterns: [args.image],
@@ -28,6 +34,7 @@ export const Carving = tool({
       tool: `carving:${args.engine}`,
       command: cmd,
       ctx,
+      timeout: 600_000,
       metadata: { image: args.image, outputDir: args.outputDir },
     })
 

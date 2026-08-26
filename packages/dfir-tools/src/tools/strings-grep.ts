@@ -1,5 +1,5 @@
 import { tool } from "@opencode-ai/plugin"
-import { execWithCustody } from "../lib/exec"
+import { execWithCustody, assertEvidenceWithinLimits } from "../lib/exec"
 import { existsSync } from "fs"
 
 export const stringsExtract = tool({
@@ -14,20 +14,17 @@ export const stringsExtract = tool({
     if (!existsSync(args.target)) {
       return { output: `Error: File not found: ${args.target}`, title: "File Not Found" }
     }
+    assertEvidenceWithinLimits(args.target)
 
     const minLen = args.minLength || 4
     const encoding = args.encoding || "ascii"
 
-    let encodingFlag = ""
-    if (encoding === "unicode") encodingFlag = "-e l"
-    else if (encoding === "both") encodingFlag = "-e a -e l"
+    const execArgs = ["-n", String(minLen)]
+    if (encoding === "unicode") execArgs.push("-e", "l")
+    else if (encoding === "both") execArgs.push("-e", "a", "-e", "l")
+    execArgs.push(args.target)
 
-    const result = execWithCustody(
-      ctx.directory,
-      "strings",
-      { target: args.target, minLength: minLen, encoding },
-      `strings -n ${minLen} ${encodingFlag} "${args.target}"`
-    )
+    const result = execWithCustody(ctx.directory, "strings", { target: args.target, minLength: minLen, encoding }, "strings", execArgs)
 
     const lines = result.stdout.split("\n").filter((l) => l.trim())
     const totalStrings = lines.length

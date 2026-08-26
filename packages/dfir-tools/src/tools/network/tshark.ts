@@ -1,5 +1,6 @@
 import { tool } from "@opencode-ai/plugin"
-import { runAndLog, requireCapability } from "../../lib/exec"
+import { runAndLog, requireCapability, assertEvidenceWithinLimits } from "../../lib/exec"
+import { existsSync } from "fs"
 
 export const Tshark = tool({
   description:
@@ -12,6 +13,11 @@ export const Tshark = tool({
   },
   async execute(args, ctx) {
     requireCapability("tshark")
+
+    if (!existsSync(args.pcap)) {
+      return { output: `Error: Capture file not found: ${args.pcap}`, title: "Pcap Not Found" }
+    }
+    assertEvidenceWithinLimits(args.pcap)
 
     await ctx.ask({
       permission: "tshark",
@@ -32,6 +38,7 @@ export const Tshark = tool({
       tool: "tshark",
       command: cmd,
       ctx,
+      timeout: 300_000,
       metadata: { pcap: args.pcap, mode: args.mode, filter: args.filter },
     })
 
@@ -55,6 +62,11 @@ export const Tcpflow = tool({
   async execute(args, ctx) {
     requireCapability("tcpflow")
 
+    if (!existsSync(args.pcap)) {
+      return { output: `Error: Capture file not found: ${args.pcap}`, title: "Pcap Not Found" }
+    }
+    assertEvidenceWithinLimits(args.pcap)
+
     await ctx.ask({
       permission: "tcpflow",
       patterns: [args.pcap],
@@ -68,6 +80,7 @@ export const Tcpflow = tool({
       tool: "tcpflow",
       command: cmd,
       ctx,
+      timeout: 300_000,
       metadata: { pcap: args.pcap, outputDir: args.outputDir },
     })
 

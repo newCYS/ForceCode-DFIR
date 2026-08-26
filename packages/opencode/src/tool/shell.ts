@@ -21,6 +21,7 @@ import { ChildProcess } from "effect/unstable/process"
 import { ChildProcessSpawner } from "effect/unstable/process/ChildProcessSpawner"
 import { ShellPrompt, type Parameters } from "./shell/prompt"
 import { BashArity } from "@/permission/arity"
+import { AuditService, DirectHostExecutionError, ExecutionPolicy } from "@forcecode/security"
 
 export { Parameters } from "./shell/prompt"
 
@@ -435,6 +436,26 @@ export const ShellTool = Tool.define(
       },
       ctx: Tool.Context,
     ) {
+      // FORCECODE HOST-EXECUTION BOUNDARY (fail closed).
+      //
+      // This is the lowest shared layer of the legacy shell tool: every host
+      // process spawn flows through here. The ExecutionPolicy denies host
+      // shell execution by default — permission rules, UI dialogs, agent
+      // prompts and "always allow" approvals CANNOT override it. An operator
+      // must explicitly opt in with BOTH the admin flag and the environment
+      // override; the autonomous agent has no path to either.
+      const policy = new ExecutionPolicy()
+      if (!policy.hostShellAllowed()) {
+        new AuditService().log({
+          actor: ctx.sessionID ?? "agent",
+          action: "host_execution_blocked",
+          resource: input.command.slice(0, 200),
+          result: "deny",
+          details: { tool: ShellID.ToolID, reason: "HOST_SHELL_EXECUTION denied by ForceCode execution policy" },
+        })
+        return yield* Effect.fail(new DirectHostExecutionError(input.command))
+      }
+
       const limits = yield* trunc.limits()
       const keep = limits.maxBytes * 2
       let full = ""
